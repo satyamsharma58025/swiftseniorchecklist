@@ -17,27 +17,21 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import logo from "@/lib/logo.png";
+import { NAV_ITEMS, type NavRole } from "@/lib/nav-config";
 
-const primaryDestinations = [
-  { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
-  { href: "/checklist", label: "Checklist", Icon: ClipboardList },
-  { href: "/queue", label: "Queue", Icon: ListChecks },
-  { href: "/tracker", label: "Tracker", Icon: ChartColumnIncreasing },
-  { href: "/escalations", label: "Escalations", Icon: Siren },
-];
+const iconByHref = {
+  "/dashboard": LayoutDashboard,
+  "/checklist": ClipboardList,
+  "/queue": ListChecks,
+  "/tracker": ChartColumnIncreasing,
+  "/escalations": Siren,
+};
 
-const manageDestinations = [
-  { href: "/manager", label: "Manager view" },
-  { href: "/admin/employees", label: "Employees" },
-  { href: "/admin/tasks", label: "Task master" },
-  { href: "/manager/tasks", label: "Task schedules" },
-  { href: "/admin/templates", label: "Templates" },
-  { href: "/admin/holidays", label: "Holidays" },
-  { href: "/admin/task-pauses", label: "Task pauses" },
-  { href: "/admin/reassignments", label: "Reassignments" },
-  { href: "/employees/scorecard", label: "Scorecard" },
-  { href: "/admin/users", label: "Users" },
-];
+const primaryDestinations = NAV_ITEMS
+  .filter((item) => item.group === "Daily work")
+  .map((item) => ({ ...item, Icon: iconByHref[item.href as keyof typeof iconByHref] }));
+
+const manageDestinations = NAV_ITEMS.filter((item) => item.group !== "Daily work");
 
 type OpenMenu = "manage" | "user" | "more" | null;
 
@@ -70,11 +64,13 @@ export function AppNavigation({
   date,
   signedIn,
   canManage,
+  role,
   userLabel,
 }: {
   date: string;
   signedIn: boolean;
   canManage: boolean;
+  role: NavRole | null;
   userLabel: string;
 }) {
   const pathname = usePathname();
@@ -87,7 +83,8 @@ export function AppNavigation({
   const managePanelRef = useRef<HTMLDivElement>(null);
   const userPanelRef = useRef<HTMLDivElement>(null);
   const morePanelRef = useRef<HTMLDivElement>(null);
-  const manageIsCurrent = manageDestinations.some((item) => isCurrentPath(pathname, item.href));
+  const visibleManageDestinations = manageDestinations.filter((item) => role && item.allowedRoles.includes(role));
+  const manageIsCurrent = visibleManageDestinations.some((item) => isCurrentPath(pathname, item.href));
 
   function closeMenu(restoreFocus = false) {
     const trigger = openMenu === "manage"
@@ -107,7 +104,10 @@ export function AppNavigation({
         ? userPanelRef.current
         : morePanelRef.current;
     const focusable = Array.from(panel?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? []);
-    focusable[0]?.focus();
+    const initialFocus = openMenu === "more"
+      ? panel?.querySelector<HTMLElement>('a[href]')
+      : focusable[0];
+    initialFocus?.focus();
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -197,7 +197,7 @@ export function AppNavigation({
                     </button>
                     {openMenu === "manage" ? (
                       <div id="desktop-manage-panel" ref={managePanelRef} className="neo-border neo-shadow-sm absolute right-0 top-full z-50 mt-2 grid min-w-56 gap-1 bg-white p-2">
-                        {manageDestinations.map((item) => {
+                        {visibleManageDestinations.map((item) => {
                           const active = isCurrentPath(pathname, item.href);
                           return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} onClick={() => setOpenMenu(null)} className={`neo-press flex min-h-11 items-center border-[3px] px-3 text-sm font-bold ${active ? "border-ink bg-ink text-paper" : "border-transparent text-ink hover:border-ink"}`}>{item.label}</Link>;
                         })}
@@ -292,7 +292,7 @@ export function AppNavigation({
             </div>
             {canManage ? (
               <nav aria-label="Manage navigation" className="grid gap-2">
-                {manageDestinations.map((item) => {
+                {visibleManageDestinations.map((item) => {
                   const active = isCurrentPath(pathname, item.href);
                   return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} onClick={() => setOpenMenu(null)} className={`neo-press neo-border flex min-h-11 items-center px-3 text-sm font-bold ${active ? "bg-ink text-paper" : "bg-white text-ink"}`}>{item.label}</Link>;
                 })}

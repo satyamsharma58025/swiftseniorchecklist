@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { Search, Users, CheckCircle2, ClipboardList, Clock3, RotateCcw } from "lucide-react";
 
 import { PageEmptyState } from "@/components/ui/PageEmptyState";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { addDays, dateKey, dbDate } from "@/lib/dates";
 
 type Employee = {
@@ -151,24 +150,6 @@ export function ScorecardDashboard({
 
   return (
     <>
-      <PageHeader>
-        <header className="relative overflow-hidden border-[3px] border-ink bg-ink p-5 text-paper shadow-[6px_6px_0_0_var(--ink)] sm:p-7">
-          <div className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full border-[24px] border-electric-lime/20" />
-          <div className="relative flex flex-wrap items-end justify-between gap-5">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-electric-lime">People · Performance</p>
-              <h1 className="brand-display mt-2 text-4xl sm:text-5xl">Employee scorecard</h1>
-              <p className="mt-3 max-w-2xl text-sm text-paper/75">
-                Compare checklist completion, spot employees who need support, and review progress over a consistent reporting window.
-              </p>
-            </div>
-            <div className="border-[2px] border-paper/50 bg-white/10 px-3 py-2 text-xs font-bold">
-              Reporting through <time dateTime={today}>{today}</time>
-            </div>
-          </div>
-        </header>
-      </PageHeader>
-
       <section aria-label="Scorecard summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Employees shown" value={summary.employees} detail={`${roster === "ACTIVE" ? "Active roster" : roster === "ARCHIVED" ? "Archived roster" : "All employees"} · ${period} days`} icon={Users} color="bg-white" />
         <MetricCard label="Tasks tracked" value={summary.tasks} detail="Checklist tasks in selected period" icon={ClipboardList} color="bg-cyber-cyan" />

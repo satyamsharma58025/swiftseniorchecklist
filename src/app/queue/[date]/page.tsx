@@ -48,13 +48,13 @@ export default async function QueuePage({
 
   return (
     <div className="min-h-screen py-4 text-ink md:py-6">
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="mx-auto max-w-5xl space-y-6 px-3 sm:px-5">
         <PageHeader>
         <header className="border-[3px] border-ink bg-ink p-6 text-paper neo-shadow-lg">
-          <div className="flex items-center justify-between gap-4">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
               <p className="text-[10px] font-black uppercase tracking-[0.28em] text-sun-yellow">Queue review</p>
-              <h1 className="brand-display mt-2 text-4xl">Assignment queue for {date}</h1>
+              <h1 className="brand-display mt-2 break-words text-4xl">Assignment queue for {date}</h1>
             </div>
             <Link href={`/checklist/${date}`} className="neo-press border-[3px] border-paper bg-white px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-ink">
               Checklist

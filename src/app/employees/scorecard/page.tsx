@@ -1,6 +1,8 @@
+import { AdminPageShell } from "@/components/ui/AdminPageShell";
 import { ScorecardDashboard } from "@/app/employees/scorecard/_components/ScorecardDashboard";
 import { addDays, dateKey, dbDate, istDateKey } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import { ChartColumnIncreasing } from "lucide-react";
 
 export const metadata = { title: "Employee scorecard" };
 
@@ -20,19 +22,24 @@ export default async function ScorecardPage() {
   ]);
 
   return (
-    <div className="min-h-screen py-4 text-ink md:py-6">
-      <div className="mx-auto max-w-7xl space-y-6 px-3 sm:px-5">
-        <ScorecardDashboard
-          today={today}
-          employees={employees}
-          activity={activity.map((row) => ({
-            employeeName: row.employeeName,
-            date: dateKey(row.date),
-            status: row.status,
-            count: row._count._all,
-          }))}
-        />
-      </div>
-    </div>
+    <AdminPageShell
+      eyebrow="People · Performance"
+      title="Employee scorecard"
+      description="Compare checklist completion, spot employees who need support, and review progress over a consistent reporting window."
+      accent="bg-electric-lime"
+      icon={ChartColumnIncreasing}
+      primaryAction={<div className="border-[3px] border-ink bg-white px-3 py-2 text-xs font-bold">Reporting through <time dateTime={today}>{today}</time></div>}
+    >
+      <ScorecardDashboard
+        today={today}
+        employees={employees}
+        activity={activity.map((row) => ({
+          employeeName: row.employeeName,
+          date: dateKey(row.date),
+          status: row.status,
+          count: row._count._all,
+        }))}
+      />
+    </AdminPageShell>
   );
 }

@@ -21,3 +21,37 @@
   - The proxy test now exercises an actual management route.
   - Scorecard date math uses canonical business-date helpers.
   - The accessibility test follows local component imports without weakening its PageHeader requirement.
+
+## Stage 2 - PR-1 UI foundation
+
+- Commit: this stage
+- Files:
+  - `src/components/ui/AdminPageShell.tsx`
+  - `src/components/ui/DataTable.tsx`
+  - `src/components/ui/Drawer.tsx`
+  - `src/components/ui/ConfirmDialog.tsx`
+  - `src/components/ui/ImpactDialog.tsx`
+  - `src/components/ui/FormField.tsx`
+  - `src/components/ui/PhoneInput.tsx`
+  - `src/components/ui/Tabs.tsx`
+  - `src/components/ui/StatCard.tsx`
+  - `src/components/ui/InlineResult.tsx`
+  - seven `src/app/admin/*/page.tsx` files
+  - `src/app/employees/scorecard/page.tsx`
+  - `src/app/employees/scorecard/_components/ScorecardDashboard.tsx`
+  - `src/components/AppNavigation.tsx`
+  - `src/components/AppNav.tsx`
+  - `src/lib/nav-config.test.ts`
+  - `src/lib/ui-accessibility.test.ts`
+  - `tests/ui/navigation.spec.ts`
+  - `playwright.u1.config.mjs`
+- Results:
+  - `npx tsc --noEmit`: passed
+  - `npm run lint`: passed
+  - `npx vitest run`: passed, 56 files / 349 tests
+  - `npm run test:ui:shell`: passed, 7 tests
+  - `git diff --check`: passed
+- Risk:
+  - Admin tables now use a shared client-side search/sort/filter/pagination component.
+  - Navigation visibility is sourced from `nav-config.ts`.
+  - Playwright Chromium startup filters known unstable single-process flags.

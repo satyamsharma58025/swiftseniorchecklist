@@ -21,7 +21,7 @@ function containsPageHeader(sourcePath: string, seen = new Set<string>()): boole
 
   const importPaths = [...source.matchAll(/from ["'](@\/[^"']+)["']/g)]
     .map((match) => match[1])
-    .filter((value) => value.startsWith("@/app/"));
+    .filter((value) => value.startsWith("@/app/") || value.startsWith("@/components/"));
 
   return importPaths.some((importPath) => {
     const relative = importPath.slice(2);

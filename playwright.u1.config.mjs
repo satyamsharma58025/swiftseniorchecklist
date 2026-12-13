@@ -15,7 +15,11 @@ export default defineConfig({
     headless: true,
     launchOptions: {
       executablePath,
-      args: chromium.args,
+      args: chromium.args.filter((arg) => ![
+        "--single-process",
+        "--in-process-gpu",
+        "--no-zygote",
+      ].includes(arg)),
     },
     viewport: { width: 1280, height: 900 },
   },

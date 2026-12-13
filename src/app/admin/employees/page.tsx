@@ -5,18 +5,22 @@ import { AdminPageShell } from "@/components/ui/AdminPageShell";
 import { DataTable } from "@/components/ui/DataTable";
 import { PageEmptyState } from "@/components/ui/PageEmptyState";
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/auth";
 import { Users } from "lucide-react";
 
 export const metadata = { title: "Employees" };
 
 export default async function AdminEmployeesPage() {
+  const session = await getServerSession(authOptions);
+  const canWrite = session?.user.role === "MANAGER";
   const employees = await prisma.employee.findMany({
     orderBy: { name: "asc" },
     include: { supervisor: { select: { name: true } }, plantHead: { select: { name: true } } },
   });
 
   return (
-    <AdminPageShell eyebrow="Roster" title="Employees" accent="bg-sun-yellow" icon={Users} primaryAction={<EmployeeCreateButton />}>
+    <AdminPageShell eyebrow="Roster" title="Employees" accent="bg-sun-yellow" icon={Users} primaryAction={canWrite ? <EmployeeCreateButton /> : null}>
       <DataTable
         columns={[
           { key: "name", label: "Name", sortable: true },
@@ -39,8 +43,8 @@ export default async function AdminEmployeesPage() {
             employee.supervisor?.name ?? "—",
             <span key="status" className={employee.active ? "sticker bg-brand-green" : "sticker bg-paper"}>{employee.active ? "Active" : "Inactive"}</span>,
             <div key="actions" className="flex flex-wrap gap-2">
-              <EmployeeEditButton employee={employee} />
-              <EmployeeActions employeeId={employee.id} employeeName={employee.name} active={employee.active} />
+              {canWrite ? <EmployeeEditButton employee={employee} /> : null}
+              {canWrite ? <EmployeeActions employeeId={employee.id} employeeName={employee.name} active={employee.active} /> : null}
             </div>,
           ],
         }))}

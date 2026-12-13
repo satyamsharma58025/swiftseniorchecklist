@@ -9,11 +9,15 @@ import { TaskEditor } from "@/app/manager/tasks/_components/TaskEditor";
 import type { TaskRow } from "@/app/manager/tasks/_components/task-row";
 import { prisma } from "@/lib/prisma";
 import { istDateKey } from "@/lib/dates";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/auth";
 
 export const metadata = { title: "Task master" };
 
 export default async function AdminTasksPage({ searchParams }: { searchParams?: Promise<{ tab?: string }> }) {
   const params = (await searchParams) ?? {};
+  const session = await getServerSession(authOptions);
+  const canWrite = session?.user.role === "MANAGER";
   const [tasks, employees] = await Promise.all([
     prisma.taskMaster.findMany({
       orderBy: { taskCode: "asc" },
@@ -48,7 +52,8 @@ export default async function AdminTasksPage({ searchParams }: { searchParams?: 
     }>
       <TaskPageTabs
         initialTab={params.tab ?? "master"}
-        master={<><TaskForm employees={employees} /><DataTable
+        canWrite={canWrite}
+        master={<>{canWrite ? <TaskForm employees={employees} /> : null}<DataTable
         columns={[
           { key: "code", label: "Code", sortable: true },
           { key: "employee", label: "Employee", sortable: true },
@@ -73,7 +78,7 @@ export default async function AdminTasksPage({ searchParams }: { searchParams?: 
             task.cadence,
             task.priority,
             <span key="status" className={task.active && task.employee.active ? "sticker bg-brand-green" : "sticker bg-paper"}>{!task.employee.active ? "Employee archived" : task.active ? "Active" : "Inactive"}</span>,
-            <DeleteTaskButton key="actions" taskId={task.id} taskCode={task.taskCode} />,
+            canWrite ? <DeleteTaskButton key="actions" taskId={task.id} taskCode={task.taskCode} /> : null,
           ],
         }))}
         filters={[

@@ -95,3 +95,17 @@
 - Risk:
   - Recurring task edits now go through `task-admin-service`.
   - Existing optimistic concurrency and audit behavior remain unchanged.
+
+## Stage 5 - PR-4 JD parser
+
+- Commit: this stage
+- Files:
+  - `src/lib/domain/jd-parser.ts`
+  - `src/lib/domain/jd-parser.test.ts`
+- Results:
+  - `npx tsc --noEmit`: passed
+  - `npm run lint`: passed
+  - parser test: 1 passed
+  - `git diff --check`: passed
+- Risk:
+  - The parser is pure and preserves the legacy workbook's typo/second-frequency behavior.

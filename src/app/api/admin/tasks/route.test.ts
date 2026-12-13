@@ -2,17 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, dbDate, istDateKey } from "@/lib/dates";
 
 const db = vi.hoisted(() => ({
+  $transaction: vi.fn(),
   employee: { findUnique: vi.fn() },
   taskMaster: { findUnique: vi.fn(), create: vi.fn() },
+  taskMasterChange: { create: vi.fn() },
   dailyChecklistItem: { findFirst: vi.fn() },
   assignmentQueueItem: { findFirst: vi.fn() },
 }));
 const auth = vi.hoisted(() => ({ managerAuthorizationError: vi.fn() }));
+const session = vi.hoisted(() => ({ getServerSession: vi.fn() }));
 const dailyTaskService = vi.hoisted(() => ({ ensureDailyQueueAndLock: vi.fn() }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/admin-api-auth", () => auth);
 vi.mock("@/lib/daily-task-service", () => dailyTaskService);
+vi.mock("@/auth", () => ({ authOptions: {} }));
+vi.mock("next-auth/next", () => ({ getServerSession: session.getServerSession }));
 
 import { POST } from "./route";
 
@@ -36,6 +41,8 @@ function post(body: unknown = taskBody) {
 beforeEach(() => {
   vi.clearAllMocks();
   auth.managerAuthorizationError.mockResolvedValue(null);
+  session.getServerSession.mockResolvedValue({ user: { id: "manager-1" } });
+  db.$transaction.mockImplementation(async (fn: (tx: typeof db) => Promise<unknown>) => fn(db));
   db.employee.findUnique.mockResolvedValue({ id: "employee-1", active: true });
   db.taskMaster.findUnique.mockResolvedValue(null);
   db.taskMaster.create.mockImplementation(async ({ data }) => ({
@@ -43,6 +50,7 @@ beforeEach(() => {
     ...data,
     employee: { name: "Test Employee" },
   }));
+  db.taskMasterChange.create.mockResolvedValue({});
   db.dailyChecklistItem.findFirst.mockResolvedValue(null);
   db.assignmentQueueItem.findFirst.mockResolvedValue(null);
   dailyTaskService.ensureDailyQueueAndLock.mockResolvedValue({ created: 1, failed: [] });

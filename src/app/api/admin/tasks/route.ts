@@ -3,8 +3,11 @@ import { z } from "zod";
 
 import { cadenceMatches, validateScheduleDetail } from "@/lib/cadence";
 import { managerAuthorizationError } from "@/lib/admin-api-auth";
-import { addDays, dbDate, istDateKey } from "@/lib/dates";
+import { dbDate, istDateKey } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/auth";
+import { createTask } from "@/lib/services/task-admin-service";
 
 const taskSchema = z.object({
   taskCode: z.string().trim().min(1).max(100),
@@ -30,53 +33,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: validation.message }, { status: 400 });
   }
 
-  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, active: true } });
-  if (!employee) {
-    return NextResponse.json({ error: "EMPLOYEE_NOT_FOUND" }, { status: 404 });
-  }
-  if (!employee.active) {
-    return NextResponse.json({ error: "EMPLOYEE_INACTIVE" }, { status: 409 });
-  }
-
-  const existing = await prisma.taskMaster.findUnique({ where: { taskCode } });
-  if (existing) {
-    return NextResponse.json({ error: "TASK_CODE_EXISTS" }, { status: 409 });
-  }
+  const session = await getServerSession(authOptions);
+  if (!session?.user.id) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
   const todayKey = istDateKey();
   const today = dbDate(todayKey);
-  const [latestChecklistItem, latestLockedQueueItem] = await Promise.all([
-    prisma.dailyChecklistItem.findFirst({
-      where: { date: { gte: today } },
-      orderBy: { date: "desc" },
-      select: { date: true },
-    }),
-    prisma.assignmentQueueItem.findFirst({
-      where: { date: { gte: today }, locked: true },
-      orderBy: { date: "desc" },
-      select: { date: true },
-    }),
-  ]);
-  const latestLockedDate = [latestChecklistItem?.date, latestLockedQueueItem?.date]
-    .filter((date): date is Date => Boolean(date))
-    .sort((first, second) => second.getTime() - first.getTime())[0];
-  const startsOn = latestLockedDate ? addDays(latestLockedDate, 1) : today;
 
   try {
-    const task = await prisma.taskMaster.create({
-      data: {
-        taskCode,
-        employeeId,
-        taskDescription,
-        cadence,
-        scheduleDetail: scheduleDetail || null,
-        priority,
-        active: true,
-        startDate: startsOn,
-        escalationThreshold: 2,
-      },
-      include: { employee: { select: { name: true } } },
+    const created = await createTask(prisma, session.user.id, {
+      taskCode,
+      employeeId,
+      taskDescription,
+      cadence,
+      scheduleDetail: scheduleDetail || null,
+      priority,
     });
+    if ("error" in created) {
+      const status = created.error === "EMPLOYEE_NOT_FOUND" ? 404 : created.error === "EMPLOYEE_INACTIVE" ? 409 : 409;
+      return NextResponse.json({ error: created.error }, { status });
+    }
+    const task = created.task;
+    const startsOn = created.startsOn;
 
     let sync: { status: "SYNCED" | "SCHEDULED" | "PENDING"; date: string } = {
       status: "SCHEDULED",

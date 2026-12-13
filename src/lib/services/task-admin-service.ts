@@ -2,6 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 
 import { dbDate, istDateKey } from "@/lib/dates";
 import { taskActiveUpdateData } from "@/lib/task-activation";
+import { logServiceCall } from "@/lib/structured-logging";
 import {
   diffTask,
   isOneOffTaskCode,
@@ -10,9 +11,77 @@ import {
   type TaskSnapshot,
 } from "@/lib/task-schedule";
 
-type TaskDatabase = Pick<PrismaClient, "$transaction" | "taskMaster" | "taskMasterChange" | "dailyChecklistItem">;
+type TaskDatabase = Pick<
+  PrismaClient,
+  "$transaction" | "taskMaster" | "taskMasterChange" | "dailyChecklistItem" | "employee" | "assignmentQueueItem"
+>;
 
 class StaleTaskError extends Error {}
+
+export async function createTask(
+  database: TaskDatabase,
+  actorUserId: string,
+  input: {
+    taskCode: string;
+    employeeId: string;
+    taskDescription: string;
+    cadence: "DAILY" | "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
+    scheduleDetail: string | null;
+    priority: "HIGH" | "MEDIUM" | "LOW";
+  },
+) {
+  const employee = await database.employee.findUnique({ where: { id: input.employeeId }, select: { id: true, active: true } });
+  if (!employee) return { error: "EMPLOYEE_NOT_FOUND" as const };
+  if (!employee.active) return { error: "EMPLOYEE_INACTIVE" as const };
+  if (await database.taskMaster.findUnique({ where: { taskCode: input.taskCode }, select: { id: true } })) {
+    return { error: "TASK_CODE_EXISTS" as const };
+  }
+
+  const today = dbDate(istDateKey());
+  const [latestChecklist, latestQueue] = await Promise.all([
+    database.dailyChecklistItem.findFirst({ where: { date: { gte: today } }, orderBy: { date: "desc" }, select: { date: true } }),
+    database.assignmentQueueItem.findFirst({ where: { date: { gte: today }, locked: true }, orderBy: { date: "desc" }, select: { date: true } }),
+  ]);
+  const latest = [latestChecklist?.date, latestQueue?.date].filter((date): date is Date => Boolean(date)).sort((a, b) => b.getTime() - a.getTime())[0];
+  const startsOn = latest ? new Date(latest.getTime() + 24 * 60 * 60 * 1000) : today;
+
+  const task = await database.$transaction(async (tx) => {
+    const created = await tx.taskMaster.create({
+      data: {
+        taskCode: input.taskCode,
+        employeeId: input.employeeId,
+        taskDescription: input.taskDescription,
+        cadence: input.cadence,
+        scheduleDetail: input.scheduleDetail,
+        priority: input.priority,
+        active: true,
+        startDate: startsOn,
+        escalationThreshold: 2,
+      },
+      include: { employee: { select: { name: true } } },
+    });
+    await tx.taskMasterChange.create({
+      data: {
+        taskMasterId: created.id,
+        actorUserId,
+        changes: {
+          created: {
+            from: null,
+            to: {
+              taskCode: created.taskCode,
+              employeeId: created.employeeId,
+              taskDescription: created.taskDescription,
+              cadence: created.cadence,
+            },
+          },
+        },
+        reason: "Task created from admin",
+      },
+    });
+    return created;
+  });
+  return { task, startsOn };
+}
 
 export async function editTask(
   database: TaskDatabase,
@@ -33,8 +102,13 @@ export async function editTask(
     reason: string | null;
   },
 ) {
+  const started = Date.now();
+  try {
   const existing = await database.taskMaster.findUnique({ where: { id } });
-  if (!existing) return { error: "TASK_NOT_FOUND" as const };
+  if (!existing) {
+    logServiceCall({ service: "task.edit", actorUserId, entityIds: [id], durationMs: Date.now() - started, outcome: "failed", errorCode: "TASK_NOT_FOUND" });
+    return { error: "TASK_NOT_FOUND" as const };
+  }
   if (isOneOffTaskCode(existing.taskCode)) return { error: "ONE_OFF_TASK" as const };
   if (existing.updatedAt.toISOString() !== input.expectedUpdatedAt) return { error: "STALE_TASK" as const };
 
@@ -63,7 +137,10 @@ export async function editTask(
     active: input.active,
   };
   const diff = diffTask(before, after);
-  if (Object.keys(diff).length === 0) return { ok: true as const, unchanged: true as const };
+  if (Object.keys(diff).length === 0) {
+    logServiceCall({ service: "task.edit", actorUserId, entityIds: [id], durationMs: Date.now() - started, outcome: "success", counts: { updated: 0 } });
+    return { ok: true as const, unchanged: true as const };
+  }
 
   const todayKey = istDateKey();
   if (after.active && nextDueDates(after, todayKey, 1).length === 0) {
@@ -102,11 +179,17 @@ export async function editTask(
     database.dailyChecklistItem.count({ where: { date: dbDate(todayKey) } }),
   ]);
 
-  return {
+  const result = {
     ok: true as const,
     changed: Object.keys(diff),
     updatedAt: fresh?.updatedAt.toISOString() ?? null,
     todayAlreadyBuilt: todayChecklistCount > 0,
     nextDue: nextDueDates(after, todayKey, 3),
   };
+  logServiceCall({ service: "task.edit", actorUserId, entityIds: [id], durationMs: Date.now() - started, outcome: "success", counts: { updated: 1 } });
+  return result;
+  } catch (error) {
+    logServiceCall({ service: "task.edit", actorUserId, entityIds: [id], durationMs: Date.now() - started, outcome: "failed", errorCode: error instanceof Error ? error.message : "UNKNOWN" });
+    throw error;
+  }
 }

@@ -19,8 +19,9 @@ export type ChecklistItemLike = {
 
 export function normalizePhone(input: string): string {
   const digits = String(input ?? "").replace(/\D/g, "");
-  const withoutCountry = digits.startsWith("91") ? digits.slice(2) : digits;
-  const compact = withoutCountry.startsWith("0") ? withoutCountry.slice(1) : withoutCountry;
+  const hasCountryCode = digits.startsWith("91");
+  const withoutCountry = hasCountryCode ? digits.slice(2) : digits;
+  const compact = !hasCountryCode && withoutCountry.startsWith("0") ? withoutCountry.slice(1) : withoutCountry;
 
   if (!/^\d{10}$/.test(compact)) {
     throw new Error("Invalid Indian mobile number");

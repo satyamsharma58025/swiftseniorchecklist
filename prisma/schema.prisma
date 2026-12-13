@@ -129,6 +129,8 @@ model OnboardingRun {
   status        String
   employeeCount Int
   taskCount     Int
+  taskCodes     Json     @default("[]")
+  revertedAt    DateTime?
   createdAt     DateTime @default(now())
 
   @@index([targetDate, createdAt])

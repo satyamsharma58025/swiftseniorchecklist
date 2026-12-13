@@ -3,10 +3,10 @@ CREATE TABLE "OnboardingRun" (
     "idempotencyKey" TEXT NOT NULL,
     "payloadHash" TEXT NOT NULL,
     "targetDate" DATE NOT NULL,
-    "actorUserId" TEXT NOT NOT NULL,
+    "actorUserId" TEXT NOT NULL,
     "status" TEXT NOT NULL,
     "employeeCount" INTEGER NOT NULL,
-    "taskCount" INTEGER NOT NOT NULL,
+    "taskCount" INTEGER NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "OnboardingRun_pkey" PRIMARY KEY ("id")

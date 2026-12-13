@@ -15,10 +15,15 @@ export type JdEmployee = {
   sourceName: string;
   nameCell: string;
   tasks: JdTask[];
+  phone?: string;
+  matchEmployeeId?: string;
+  matchStatus?: "exact" | "fuzzy" | "create";
+  confirmMatch?: boolean;
 };
 
 function normalized(value: unknown): string {
-  return String(value ?? "").trim();
+  const text = String(value ?? "").trim();
+  return /^[=+\-@]/.test(text) ? `'${text}` : text;
 }
 
 function normalizedToken(value: unknown): string {

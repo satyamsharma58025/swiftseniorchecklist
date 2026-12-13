@@ -11,6 +11,7 @@ describe("normalizePhone", () => {
   it("normalizes valid phone strings into +91 format", () => {
     expect(normalizePhone("9876543210")).toBe("+919876543210");
     expect(normalizePhone("+91 98765 43210")).toBe("+919876543210");
+    expect(normalizePhone("+910000000001")).toBe("+910000000001");
     expect(normalizePhone("09876543210")).toBe("+919876543210");
   });
 

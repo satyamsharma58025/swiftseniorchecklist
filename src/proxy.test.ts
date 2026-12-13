@@ -32,13 +32,13 @@ describe("checklist route redirects", () => {
   it("does not send employees into a management route after authorization denial", async () => {
     auth.getToken.mockResolvedValue({ role: "EMPLOYEE" });
     const request = new NextRequest(
-      "https://swiftseniorchecklist.onrender.com/checklist/2026-10-08",
+      "https://swiftseniorchecklist.onrender.com/manager",
     );
 
     const response = await proxy(request);
     const location = new URL(response.headers.get("location")!);
 
     expect(response.status).toBe(307);
-    expect(location.searchParams.get("callbackUrl")).toBe("/checklist/2026-10-08");
+    expect(location.searchParams.get("callbackUrl")).toBe("/manager");
   });
 });

@@ -11,6 +11,27 @@ function collectPageFiles(directory: string): string[] {
   });
 }
 
+function containsPageHeader(sourcePath: string, seen = new Set<string>()): boolean {
+  const normalized = path.normalize(sourcePath);
+  if (seen.has(normalized)) return false;
+  seen.add(normalized);
+
+  const source = fs.readFileSync(normalized, "utf8");
+  if (source.includes("PageHeader")) return true;
+
+  const importPaths = [...source.matchAll(/from ["'](@\/[^"']+)["']/g)]
+    .map((match) => match[1])
+    .filter((value) => value.startsWith("@/app/"));
+
+  return importPaths.some((importPath) => {
+    const relative = importPath.slice(2);
+    const base = path.join(process.cwd(), "src", relative);
+    const candidates = [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts"), path.join(base, "index.tsx")];
+    const resolved = candidates.find((candidate) => fs.existsSync(candidate));
+    return resolved ? containsPageHeader(resolved, seen) : false;
+  });
+}
+
 const appDirectory = path.join(process.cwd(), "src/app");
 const pages = collectPageFiles(appDirectory);
 
@@ -21,7 +42,7 @@ describe("route accessibility landmarks", () => {
     expect(layout).toMatch(/<main\s+id="main"/);
     for (const page of pages) {
       const source = fs.readFileSync(page, "utf8");
-      expect(source, page).toContain("PageHeader");
+      expect(containsPageHeader(page), page).toBe(true);
       expect(source, page).not.toMatch(/<main\b/);
     }
 

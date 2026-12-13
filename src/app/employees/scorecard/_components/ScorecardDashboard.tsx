@@ -5,6 +5,7 @@ import { Search, Users, CheckCircle2, ClipboardList, Clock3, RotateCcw } from "l
 
 import { PageEmptyState } from "@/components/ui/PageEmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { addDays, dateKey, dbDate } from "@/lib/dates";
 
 type Employee = {
   id: string;
@@ -103,9 +104,7 @@ export function ScorecardDashboard({
   const [performance, setPerformance] = useState("ALL");
   const [sort, setSort] = useState("NAME");
   const fromDate = useMemo(() => {
-    const start = new Date(`${today}T00:00:00.000Z`);
-    start.setUTCDate(start.getUTCDate() - (period - 1));
-    return start.toISOString().slice(0, 10);
+    return dateKey(addDays(dbDate(today), -(period - 1)));
   }, [today, period]);
 
   const scorecards = useMemo(() => {

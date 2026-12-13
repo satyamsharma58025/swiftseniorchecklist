@@ -26,8 +26,8 @@ const db = vi.hoisted(() => ({
   },
   cronRunLog: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
   notificationLog: { findMany: vi.fn() },
-  webhookEvent: { create: vi.fn(), delete: vi.fn(), update: vi.fn() },
-  activityLog: { create: vi.fn() },
+  webhookEvent: { create: vi.fn(), delete: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  activityLog: { create: vi.fn(), createMany: vi.fn() },
   escalationLog: { updateMany: vi.fn() },
 }));
 
@@ -153,7 +153,9 @@ beforeEach(() => {
   db.webhookEvent.create.mockResolvedValue({});
   db.webhookEvent.delete.mockResolvedValue({});
   db.webhookEvent.update.mockResolvedValue({});
+  db.webhookEvent.updateMany.mockResolvedValue({ count: 1 });
   db.activityLog.create.mockResolvedValue({});
+  db.activityLog.createMany.mockResolvedValue({ count: 1 });
   db.escalationLog.updateMany.mockResolvedValue({ count: 0 });
 });
 

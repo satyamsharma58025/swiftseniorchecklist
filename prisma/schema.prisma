@@ -120,6 +120,20 @@ model TaskMasterChange {
   @@index([taskMasterId, createdAt])
 }
 
+model OnboardingRun {
+  id            String   @id @default(cuid())
+  idempotencyKey String  @unique
+  payloadHash   String
+  targetDate    DateTime @db.Date
+  actorUserId   String
+  status        String
+  employeeCount Int
+  taskCount     Int
+  createdAt     DateTime @default(now())
+
+  @@index([targetDate, createdAt])
+}
+
 model QueueCodeSequence {
   id             String        @id @default(cuid())
   date           DateTime      @unique @db.Date

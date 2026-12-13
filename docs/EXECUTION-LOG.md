@@ -102,10 +102,15 @@
 - Files:
   - `src/lib/domain/jd-parser.ts`
   - `src/lib/domain/jd-parser.test.ts`
+  - `src/lib/services/onboarding-service.ts`
+  - `prisma/schema.prisma`
+  - `prisma/migrations/20261213192700_add_onboarding_run/migration.sql`
 - Results:
   - `npx tsc --noEmit`: passed
   - `npm run lint`: passed
   - parser test: 1 passed
+  - Prisma generate: passed
   - `git diff --check`: passed
 - Risk:
   - The parser is pure and preserves the legacy workbook's typo/second-frequency behavior.
+  - Onboarding uses a Serializable transaction and stored idempotency key.

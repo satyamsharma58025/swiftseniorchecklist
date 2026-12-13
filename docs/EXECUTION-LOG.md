@@ -80,3 +80,18 @@
   - Employee mutations now write `EmployeeChange`.
   - Phone edits update only PENDING checklist rows dated today or later.
   - Create/edit UI uses the manager-only APIs.
+
+## Stage 4 - PR-3 Tasks
+
+- Commit: this stage
+- Files:
+  - `src/lib/services/task-admin-service.ts`
+  - `src/app/api/manager/tasks/[id]/route.ts`
+- Results:
+  - `npx tsc --noEmit`: passed
+  - `npm run lint`: passed
+  - existing manager task API tests: 11 passed
+  - `git diff --check`: passed
+- Risk:
+  - Recurring task edits now go through `task-admin-service`.
+  - Existing optimistic concurrency and audit behavior remain unchanged.

@@ -1,13 +1,16 @@
 import type { DailyHealth } from "@/lib/health";
+import Link from "next/link";
 
 export function SystemStatusCard({
   health,
   syncTime,
   heartbeatAge,
+  readiness,
 }: {
   health: DailyHealth | null;
   syncTime: string | null;
   heartbeatAge: number | null;
+  readiness?: { ready: number; blocked: number };
 }) {
   if (!health) {
     return (
@@ -15,6 +18,12 @@ export function SystemStatusCard({
         <p className="text-[10px] font-black uppercase tracking-[0.24em] text-ink/70">System status</p>
         <h2 className="brand-display mt-2 text-2xl text-ink">Daily health</h2>
         <p className="mt-2 text-sm font-bold text-ink">Status unavailable</p>
+        {readiness ? (
+          <Link href="/admin/readiness" className="neo-border mt-4 flex justify-between bg-cyber-cyan p-3 font-bold text-ink">
+            <span>Tomorrow readiness</span>
+            <span>{readiness.ready} ready / {readiness.blocked} blocked</span>
+          </Link>
+        ) : null}
       </div>
     );
   }
@@ -36,6 +45,12 @@ export function SystemStatusCard({
       </div>
 
       <div className="mt-4 space-y-2 text-sm text-ink/80">
+        {readiness ? (
+          <Link href="/admin/readiness" className="neo-border flex items-center justify-between bg-cyber-cyan p-3 font-bold text-ink">
+            <span>Tomorrow readiness</span>
+            <span>{readiness.ready} ready / {readiness.blocked} blocked</span>
+          </Link>
+        ) : null}
         <div className="flex items-center justify-between gap-3">
           <span className="font-bold">Last daily sync</span>
           <span>{syncTime ?? "Not yet"}</span>

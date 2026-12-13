@@ -6,8 +6,9 @@ import { SystemStatusCard } from "@/components/SystemStatusCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PageEmptyState } from "@/components/ui/PageEmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { dbDate, istDateKey } from "@/lib/dates";
+import { addDays, dbDate, istDateKey } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import { loadReadinessRows } from "@/lib/readiness";
 
 export const metadata = { title: "Dashboard" };
 
@@ -86,11 +87,21 @@ export default async function DashboardPage({
   const escalatedTasks = items.filter((item) => item.escalated);
 
   let systemHealth: DailyHealth | null = null;
+  let readinessSummary: { ready: number; blocked: number } | undefined;
   try {
     const todayInput = await loadDailyHealthInput(dbDate(today));
     systemHealth = buildDailyHealth(todayInput);
   } catch {
     systemHealth = null;
+  }
+  try {
+    const readinessRows = await loadReadinessRows(istDateKey(addDays(istDateKey(), 1)));
+    readinessSummary = {
+      ready: readinessRows.filter((row) => row.ready).length,
+      blocked: readinessRows.filter((row) => !row.ready).length,
+    };
+  } catch {
+    readinessSummary = undefined;
   }
 
   const now = new Date();
@@ -144,6 +155,7 @@ export default async function DashboardPage({
             health={systemHealth}
             syncTime={syncTime ?? null}
             heartbeatAge={heartbeatAge}
+            readiness={readinessSummary}
           />
 
           <div className="neo-border bg-white p-5 neo-shadow-sm md:p-6">

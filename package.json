@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "test:ui:shell": "playwright test --config=playwright.u1.config.mjs",
     "check:integration": "tsx scripts/check-integration-readiness.ts"
   },

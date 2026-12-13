@@ -61,6 +61,19 @@ model Employee {
   supervisor         Employee?             @relation("Supervises", fields: [supervisorId], references: [id])
   reports            Employee[]            @relation("Supervises")
   taskMasters        TaskMaster[]
+  changes            EmployeeChange[]
+}
+
+model EmployeeChange {
+  id         String   @id @default(cuid())
+  employeeId String
+  actorUserId String
+  changes    Json
+  reason     String?
+  createdAt  DateTime @default(now())
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, createdAt])
 }
 
 model TaskMaster {

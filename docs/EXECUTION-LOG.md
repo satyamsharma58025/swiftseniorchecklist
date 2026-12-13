@@ -55,3 +55,28 @@
   - Admin tables now use a shared client-side search/sort/filter/pagination component.
   - Navigation visibility is sourced from `nav-config.ts`.
   - Playwright Chromium startup filters known unstable single-process flags.
+
+## Stage 3 - PR-2 Employees
+
+- Commit: this stage
+- Files:
+  - `prisma/schema.prisma`
+  - `prisma/migrations/20261213190400_add_employee_change/migration.sql`
+  - `src/lib/services/employee-service.ts`
+  - `src/lib/services/employee-service.postgres.test.ts`
+  - `src/app/api/admin/employees/route.ts`
+  - `src/app/api/admin/employees/[id]/route.ts`
+  - `src/app/api/admin/employees/[id]/route.test.ts`
+  - `src/app/admin/employees/page.tsx`
+  - `src/app/admin/employees/_components/EmployeeCreateButton.tsx`
+  - `src/app/admin/employees/_components/EmployeeEditButton.tsx`
+- Results:
+  - `npx prisma migrate deploy`: passed, employee audit migration applied
+  - `npx tsc --noEmit`: passed
+  - `npm run lint`: passed
+  - `npx vitest run`: passed, 57 files / 350 tests
+  - `git diff --check`: passed
+- Risk:
+  - Employee mutations now write `EmployeeChange`.
+  - Phone edits update only PENDING checklist rows dated today or later.
+  - Create/edit UI uses the manager-only APIs.

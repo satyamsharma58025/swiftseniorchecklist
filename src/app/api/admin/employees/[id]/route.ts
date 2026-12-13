@@ -1,7 +1,22 @@
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth/next";
+import { z } from "zod";
 
+import { authOptions } from "@/auth";
 import { managerAuthorizationError } from "@/lib/admin-api-auth";
 import { prisma } from "@/lib/prisma";
+import { updateEmployee } from "@/lib/services/employee-service";
+
+const patchSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+  department: z.string().trim().min(1).max(120).optional(),
+  designation: z.string().trim().min(1).max(120).optional(),
+  supervisorId: z.string().trim().min(1).nullable().optional(),
+  plantHeadId: z.string().trim().min(1).nullable().optional(),
+  active: z.boolean().optional(),
+  reason: z.string().trim().max(300).optional(),
+}).refine((value) => Object.keys(value).length > 0, "At least one field is required.");
 
 export async function GET(
   _request: Request,
@@ -58,20 +73,28 @@ export async function PATCH(
   if (authorizationError) return authorizationError;
 
   const { id } = await params;
-  const body = await request.json().catch(() => null);
-  if (!body || typeof body.active !== "boolean") {
-    return NextResponse.json({ error: "INVALID_BODY", message: "Expected an active boolean." }, { status: 400 });
+  const parsed = patchSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "INVALID_BODY", message: parsed.error.issues[0]?.message ?? "Invalid employee details." }, { status: 400 });
   }
 
-  const result = await prisma.employee.updateMany({
-    where: { id },
-    data: { active: body.active },
-  });
-  if (result.count === 0) {
-    return NextResponse.json({ error: "EMPLOYEE_NOT_FOUND" }, { status: 404 });
+  const session = await getServerSession(authOptions);
+  if (!session?.user.id) {
+    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 
-  return NextResponse.json({ ok: true, active: body.active });
+  try {
+    const result = await updateEmployee(prisma, id, session.user.id, parsed.data, parsed.data.reason);
+    if (!result) {
+      return NextResponse.json({ error: "EMPLOYEE_NOT_FOUND" }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true, employee: result.employee, propagated: result.propagated });
+  } catch (error) {
+    if (error instanceof Error && error.message === "Invalid Indian mobile number") {
+      return NextResponse.json({ error: "INVALID_PHONE", message: error.message }, { status: 400 });
+    }
+    throw error;
+  }
 }
 
 export async function DELETE(

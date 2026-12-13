@@ -1,4 +1,6 @@
 import { EmployeeActions } from "@/app/admin/employees/_components/EmployeeActions";
+import { EmployeeCreateButton } from "@/app/admin/employees/_components/EmployeeCreateButton";
+import { EmployeeEditButton } from "@/app/admin/employees/_components/EmployeeEditButton";
 import { AdminPageShell } from "@/components/ui/AdminPageShell";
 import { DataTable } from "@/components/ui/DataTable";
 import { PageEmptyState } from "@/components/ui/PageEmptyState";
@@ -14,14 +16,13 @@ export default async function AdminEmployeesPage() {
   });
 
   return (
-    <AdminPageShell eyebrow="Roster" title="Employees" accent="bg-sun-yellow" icon={Users} primaryAction={
-      <p className="border-[3px] border-ink bg-white px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em]">Add only via this screen</p>
-    }>
+    <AdminPageShell eyebrow="Roster" title="Employees" accent="bg-sun-yellow" icon={Users} primaryAction={<EmployeeCreateButton />}>
       <DataTable
         columns={[
           { key: "name", label: "Name", sortable: true },
           { key: "department", label: "Department", sortable: true },
           { key: "designation", label: "Designation", sortable: true },
+          { key: "phone", label: "Phone" },
           { key: "supervisor", label: "Supervisor" },
           { key: "status", label: "Status" },
           { key: "actions", label: "Actions" },
@@ -34,9 +35,13 @@ export default async function AdminEmployeesPage() {
             <span key="name" className="font-black">{employee.name}</span>,
             employee.department,
             employee.designation,
+            employee.phone ? <span key="phone" className="font-mono">{employee.phone}</span> : <span key="phone" className="sticker bg-hot-pink">No phone: will not receive WhatsApp</span>,
             employee.supervisor?.name ?? "—",
             <span key="status" className={employee.active ? "sticker bg-brand-green" : "sticker bg-paper"}>{employee.active ? "Active" : "Inactive"}</span>,
-            <EmployeeActions key="actions" employeeId={employee.id} employeeName={employee.name} active={employee.active} />,
+            <div key="actions" className="flex flex-wrap gap-2">
+              <EmployeeEditButton employee={employee} />
+              <EmployeeActions employeeId={employee.id} employeeName={employee.name} active={employee.active} />
+            </div>,
           ],
         }))}
         empty={<PageEmptyState title="Employee roster is empty" description="Import the active employee roster before assigning tasks." href="/admin/tasks" actionLabel="Open task master" />}

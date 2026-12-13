@@ -1,0 +1,157 @@
+import type { Prisma, PrismaClient } from "@prisma/client";
+
+import { normalizeIndianPhone } from "@/lib/domain/phone";
+import { dbDate, istDateKey } from "@/lib/dates";
+
+export type EmployeeMutation = {
+  name?: string;
+  phone?: string | null;
+  department?: string;
+  designation?: string;
+  supervisorId?: string | null;
+  plantHeadId?: string | null;
+  active?: boolean;
+};
+
+type EmployeeDatabase = Pick<PrismaClient, "$transaction" | "employee" | "taskMaster" | "dailyChecklistItem" | "employeeChange">;
+
+function normalizePhone(phone: string | null | undefined): string | null {
+  const value = String(phone ?? "").trim();
+  return value ? normalizeIndianPhone(value) : null;
+}
+
+function changesFrom(before: Record<string, unknown>, after: Record<string, unknown>): Record<string, { from: unknown; to: unknown }> {
+  return Object.fromEntries(
+    Object.keys(after)
+      .filter((key) => before[key] !== after[key])
+      .map((key) => [key, { from: before[key], to: after[key] }]),
+  );
+}
+
+export async function updateEmployee(
+  database: EmployeeDatabase,
+  id: string,
+  actorUserId: string,
+  mutation: EmployeeMutation,
+  reason = "Employee update",
+) {
+  const existing = await database.employee.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      name: true,
+      phone: true,
+      department: true,
+      designation: true,
+      supervisorId: true,
+      plantHeadId: true,
+      active: true,
+    },
+  });
+  if (!existing) return null;
+
+  const normalized = {
+    name: mutation.name?.trim() || existing.name,
+    phone: mutation.phone === undefined ? existing.phone : normalizePhone(mutation.phone),
+    department: mutation.department?.trim() || existing.department,
+    designation: mutation.designation?.trim() || existing.designation,
+    supervisorId: mutation.supervisorId === undefined ? existing.supervisorId : mutation.supervisorId,
+    plantHeadId: mutation.plantHeadId === undefined ? existing.plantHeadId : mutation.plantHeadId,
+    active: mutation.active ?? existing.active,
+  };
+  const changes = changesFrom(existing, normalized);
+  if (Object.keys(changes).length === 0) return { employee: existing, propagated: 0 };
+
+  return database.$transaction(async (tx) => {
+    const updated = await tx.employee.update({
+      where: { id },
+      data: normalized,
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        department: true,
+        designation: true,
+        supervisorId: true,
+        plantHeadId: true,
+        active: true,
+      },
+    });
+
+    let propagated = 0;
+    if (changes.phone) {
+      const tasks = await tx.taskMaster.findMany({ where: { employeeId: id }, select: { id: true } });
+      if (tasks.length) {
+        const result = await tx.dailyChecklistItem.updateMany({
+          where: {
+            taskMasterId: { in: tasks.map((task) => task.id) },
+            date: { gte: dbDate(istDateKey()) },
+            status: "PENDING",
+          },
+          data: { employeePhone: normalized.phone },
+        });
+        propagated = result.count;
+      }
+
+    }
+
+    await tx.employeeChange.create({
+      data: {
+        employeeId: id,
+        actorUserId,
+        changes: changes as Prisma.InputJsonValue,
+        reason,
+      },
+    });
+
+    return { employee: updated, propagated };
+  });
+}
+
+export async function createEmployee(
+  database: EmployeeDatabase,
+  actorUserId: string,
+  input: Required<Pick<EmployeeMutation, "name" | "department" | "designation">> & EmployeeMutation,
+) {
+  const normalizedName = input.name.trim();
+  const duplicate = await database.employee.findFirst({
+    where: { name: { equals: normalizedName, mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (duplicate) {
+    throw new Error("EMPLOYEE_NAME_EXISTS");
+  }
+
+  const created = await database.employee.create({
+    data: {
+      name: normalizedName,
+      phone: normalizePhone(input.phone),
+      department: input.department.trim(),
+      designation: input.designation.trim(),
+      supervisorId: input.supervisorId ?? null,
+      plantHeadId: input.plantHeadId ?? null,
+      active: input.active ?? true,
+    },
+    select: {
+      id: true,
+      name: true,
+      phone: true,
+      department: true,
+      designation: true,
+      supervisorId: true,
+      plantHeadId: true,
+      active: true,
+    },
+  });
+
+  await database.employeeChange.create({
+    data: {
+      employeeId: created.id,
+      actorUserId,
+      changes: { created: { from: null, to: created } } as Prisma.InputJsonValue,
+      reason: "Employee created",
+    },
+  });
+
+  return created;
+}

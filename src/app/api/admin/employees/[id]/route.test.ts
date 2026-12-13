@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
-  employee: { updateMany: vi.fn() },
+  employee: {},
 }));
 const auth = vi.hoisted(() => ({ getServerSession: vi.fn() }));
+const service = vi.hoisted(() => ({ updateEmployee: vi.fn() }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/auth", () => ({ authOptions: {} }));
 vi.mock("next-auth/next", () => ({ getServerSession: auth.getServerSession }));
+vi.mock("@/lib/services/employee-service", () => service);
 
 import { PATCH } from "./route";
 
@@ -25,7 +27,10 @@ function patch(active: unknown) {
 beforeEach(() => {
   vi.clearAllMocks();
   auth.getServerSession.mockResolvedValue({ user: { id: "manager-1", role: "MANAGER" } });
-  db.employee.updateMany.mockResolvedValue({ count: 1 });
+  service.updateEmployee.mockResolvedValue({
+    employee: { id: "employee-1", name: "Employee", active: false },
+    propagated: 0,
+  });
 });
 
 describe("PATCH /api/admin/employees/[id]", () => {
@@ -35,29 +40,32 @@ describe("PATCH /api/admin/employees/[id]", () => {
 
     auth.getServerSession.mockResolvedValueOnce({ user: { id: "senior-1", role: "SENIOR" } });
     expect((await patch(false)).status).toBe(403);
-    expect(db.employee.updateMany).not.toHaveBeenCalled();
+    expect(service.updateEmployee).not.toHaveBeenCalled();
   });
 
   it("archives an employee without deleting their history", async () => {
     const response = await patch(false);
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, active: false });
-    expect(db.employee.updateMany).toHaveBeenCalledWith({
-      where: { id: "employee-1" },
-      data: { active: false },
-    });
+    expect(await response.json()).toMatchObject({ ok: true, propagated: 0 });
+    expect(service.updateEmployee).toHaveBeenCalledWith(
+      db,
+      "employee-1",
+      "manager-1",
+      { active: false },
+      undefined,
+    );
   });
 
   it("rejects malformed active values", async () => {
     const response = await patch("false");
 
     expect(response.status).toBe(400);
-    expect(db.employee.updateMany).not.toHaveBeenCalled();
+    expect(service.updateEmployee).not.toHaveBeenCalled();
   });
 
   it("reports when the employee no longer exists", async () => {
-    db.employee.updateMany.mockResolvedValueOnce({ count: 0 });
+    service.updateEmployee.mockResolvedValueOnce(null);
     expect((await patch(true)).status).toBe(404);
   });
 });

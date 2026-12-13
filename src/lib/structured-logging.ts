@@ -16,7 +16,8 @@ export type LogEvent =
   | "dispatch_recipient_claimed"
   | "dispatch_recipient_sent"
   | "dispatch_recipient_failed"
-  | "dispatch_recipient_skipped";
+  | "dispatch_recipient_skipped"
+  | "service_call";
 
 export type StructuredLog = {
   event: LogEvent;
@@ -29,6 +30,7 @@ export type StructuredLog = {
   counts?: {
     attempted?: number;
     created?: number;
+    updated?: number;
     existing?: number;
     sent?: number;
     failed?: number;
@@ -37,6 +39,10 @@ export type StructuredLog = {
   };
   errorCode?: string;
   errorMessage?: string;
+  actorUserId?: string;
+  service?: string;
+  entityIds?: string[];
+  outcome?: "success" | "failed";
 };
 
 /**
@@ -86,6 +92,27 @@ export function logStructured(log: StructuredLog): void {
     timestamp: log.timestamp ?? new Date().toISOString(),
   };
   console.log(JSON.stringify(finalLog));
+}
+
+export function logServiceCall(input: {
+  service: string;
+  actorUserId: string;
+  entityIds?: string[];
+  durationMs: number;
+  outcome: "success" | "failed";
+  counts?: StructuredLog["counts"];
+  errorCode?: string;
+}): void {
+  logStructured({
+    event: "service_call",
+    service: input.service,
+    actorUserId: input.actorUserId,
+    entityIds: input.entityIds,
+    durationMs: input.durationMs,
+    outcome: input.outcome,
+    counts: input.counts,
+    errorCode: input.errorCode,
+  });
 }
 
 /**

@@ -181,3 +181,11 @@ Let’s make today productive! 💪
 history and are safe to schedule, but they are intentionally not scheduled in
 this phase. Without them, only the periodic reports and their history are
 missing; checklist generation and dispatch still work.
+
+## 7. Admin onboarding handoff
+
+- Use `/admin/onboarding` only with `ENABLE_ONBOARDING_WIZARD=true`.
+- The wizard is MANAGER-only, dry-run first, and stores an idempotency key.
+- `AS PER REQ.` duties remain excluded; unresolved cadence/weekdays are
+  blocking `TODO_CONFIRM` values.
+- Use `docs/ONBOARDING-RUNBOOK.md` for operator steps and rollback.

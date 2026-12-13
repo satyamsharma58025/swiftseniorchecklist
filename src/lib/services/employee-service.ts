@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 
 import { normalizeIndianPhone } from "@/lib/domain/phone";
 import { dbDate, istDateKey } from "@/lib/dates";
+import { logServiceCall } from "@/lib/structured-logging";
 
 export type EmployeeMutation = {
   name?: string;
@@ -35,6 +36,8 @@ export async function updateEmployee(
   mutation: EmployeeMutation,
   reason = "Employee update",
 ) {
+  const started = Date.now();
+  try {
   const existing = await database.employee.findUnique({
     where: { id },
     select: {
@@ -60,7 +63,10 @@ export async function updateEmployee(
     active: mutation.active ?? existing.active,
   };
   const changes = changesFrom(existing, normalized);
-  if (Object.keys(changes).length === 0) return { employee: existing, propagated: 0 };
+  if (Object.keys(changes).length === 0) {
+    logServiceCall({ service: "employee.update", actorUserId, entityIds: [id], durationMs: Date.now() - started, outcome: "success", counts: { updated: 0 } });
+    return { employee: existing, propagated: 0 };
+  }
 
   return database.$transaction(async (tx) => {
     const updated = await tx.employee.update({
@@ -104,8 +110,13 @@ export async function updateEmployee(
       },
     });
 
+    logServiceCall({ service: "employee.update", actorUserId, entityIds: [id], durationMs: Date.now() - started, outcome: "success", counts: { updated: 1 } });
     return { employee: updated, propagated };
   });
+  } catch (error) {
+    logServiceCall({ service: "employee.update", actorUserId, entityIds: [id], durationMs: Date.now() - started, outcome: "failed", errorCode: error instanceof Error ? error.message : "UNKNOWN" });
+    throw error;
+  }
 }
 
 export async function createEmployee(
@@ -113,6 +124,8 @@ export async function createEmployee(
   actorUserId: string,
   input: Required<Pick<EmployeeMutation, "name" | "department" | "designation">> & EmployeeMutation,
 ) {
+  const started = Date.now();
+  try {
   const normalizedName = input.name.trim();
   const duplicate = await database.employee.findFirst({
     where: { name: { equals: normalizedName, mode: "insensitive" } },
@@ -153,5 +166,10 @@ export async function createEmployee(
     },
   });
 
-  return created;
+    logServiceCall({ service: "employee.create", actorUserId, entityIds: [created.id], durationMs: Date.now() - started, outcome: "success", counts: { created: 1 } });
+    return created;
+  } catch (error) {
+    logServiceCall({ service: "employee.create", actorUserId, durationMs: Date.now() - started, outcome: "failed", errorCode: error instanceof Error ? error.message : "UNKNOWN" });
+    throw error;
+  }
 }

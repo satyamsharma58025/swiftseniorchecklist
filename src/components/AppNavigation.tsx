@@ -85,6 +85,7 @@ export function AppNavigation({
   const morePanelRef = useRef<HTMLDivElement>(null);
   const visibleManageDestinations = manageDestinations.filter((item) => role && item.allowedRoles.includes(role));
   const manageIsCurrent = visibleManageDestinations.some((item) => isCurrentPath(pathname, item.href));
+  const manageGroups = [...new Set(visibleManageDestinations.map((item) => item.group))];
 
   function closeMenu(restoreFocus = false) {
     const trigger = openMenu === "manage"
@@ -197,10 +198,15 @@ export function AppNavigation({
                     </button>
                     {openMenu === "manage" ? (
                       <div id="desktop-manage-panel" ref={managePanelRef} className="neo-border neo-shadow-sm absolute right-0 top-full z-50 mt-2 grid min-w-56 gap-1 bg-white p-2">
-                        {visibleManageDestinations.map((item) => {
-                          const active = isCurrentPath(pathname, item.href);
-                          return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} onClick={() => setOpenMenu(null)} className={`neo-press flex min-h-11 items-center border-[3px] px-3 text-sm font-bold ${active ? "border-ink bg-ink text-paper" : "border-transparent text-ink hover:border-ink"}`}>{item.label}</Link>;
-                        })}
+                        {manageGroups.map((group) => (
+                          <div key={group} className="space-y-1">
+                            <p className="px-3 pt-2 text-[10px] font-black uppercase tracking-[0.16em] text-ink/60">{group}</p>
+                            {visibleManageDestinations.filter((item) => item.group === group).map((item) => {
+                              const active = isCurrentPath(pathname, item.href);
+                              return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} onClick={() => setOpenMenu(null)} className={`neo-press flex min-h-11 items-center border-[3px] px-3 text-sm font-bold ${active ? "border-ink bg-ink text-paper" : "border-transparent text-ink hover:border-ink"}`}>{item.label}</Link>;
+                            })}
+                          </div>
+                        ))}
                       </div>
                     ) : null}
                   </div>
@@ -292,10 +298,15 @@ export function AppNavigation({
             </div>
             {canManage ? (
               <nav aria-label="Manage navigation" className="grid gap-2">
-                {visibleManageDestinations.map((item) => {
-                  const active = isCurrentPath(pathname, item.href);
-                  return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} onClick={() => setOpenMenu(null)} className={`neo-press neo-border flex min-h-11 items-center px-3 text-sm font-bold ${active ? "bg-ink text-paper" : "bg-white text-ink"}`}>{item.label}</Link>;
-                })}
+                {manageGroups.map((group) => (
+                  <div key={group} className="space-y-1">
+                    <p className="px-3 pt-2 text-[10px] font-black uppercase tracking-[0.16em] text-ink/60">{group}</p>
+                    {visibleManageDestinations.filter((item) => item.group === group).map((item) => {
+                      const active = isCurrentPath(pathname, item.href);
+                      return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} onClick={() => setOpenMenu(null)} className={`neo-press neo-border flex min-h-11 items-center px-3 text-sm font-bold ${active ? "bg-ink text-paper" : "bg-white text-ink"}`}>{item.label}</Link>;
+                    })}
+                  </div>
+                ))}
               </nav>
             ) : null}
             <div className="mt-3 border-t-[3px] border-ink pt-3">

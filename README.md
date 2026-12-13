@@ -40,6 +40,15 @@ npx vitest run
 The real-PostgreSQL integration test requires the local disposable database;
 see the scheduled-jobs document for the exact commands.
 
+## Admin onboarding and readiness
+
+- `/admin/onboarding` is a MANAGER-only wizard behind
+  `ENABLE_ONBOARDING_WIZARD=true`.
+- `/admin/readiness` reports the first blocking reason for tomorrow's
+  dispatch eligibility.
+- `docs/ONBOARDING-RUNBOOK.md` contains the UI, CLI, revert, and coverage
+  procedures.
+
 ## Revised employee scope import
 
 The revised scope workbook can be previewed and imported with:

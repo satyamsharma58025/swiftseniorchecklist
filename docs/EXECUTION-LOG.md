@@ -114,3 +114,63 @@
 - Risk:
   - The parser is pure and preserves the legacy workbook's typo/second-frequency behavior.
   - Onboarding uses a Serializable transaction and stored idempotency key.
+
+## Stage 5 - PR-4 wizard
+
+- Commit: this stage
+- Files:
+  - `src/app/admin/onboarding/page.tsx`
+  - `src/app/admin/onboarding/_components/OnboardingWizard.tsx`
+  - `src/app/api/admin/onboarding/route.ts`
+  - `src/app/api/admin/onboarding/activate/route.ts`
+  - `src/app/api/admin/onboarding/revert/route.ts`
+  - `src/app/api/admin/onboarding/route.test.ts`
+  - `src/lib/services/onboarding-service.postgres.test.ts`
+  - `scripts/onboard-from-jd.ts`
+- Results:
+  - `npx tsc --noEmit`: passed
+  - `npm run lint`: passed
+  - parser/upload tests: passed
+  - onboarding idempotency/revert Postgres tests: passed
+  - `git diff --check`: passed
+- Risk:
+  - Uploads are size/sheet/row/column bounded and formula strings are neutralized.
+  - Activation uses a Serializable transaction, idempotency key, audit rows, and collision-safe task codes.
+
+## Stage 6 - PR-5 readiness
+
+- Commit: this stage
+- Files:
+  - `src/lib/domain/dispatch-eligibility.ts`
+  - `src/lib/domain/dispatch-eligibility.test.ts`
+  - `src/lib/readiness.ts`
+  - `src/app/admin/readiness/page.tsx`
+  - `src/components/SystemStatusCard.tsx`
+  - `src/app/dashboard/page.tsx`
+  - `scripts/coverage-report.ts`
+- Results:
+  - `npx tsc --noEmit`: passed
+  - `npm run lint`: passed
+  - readiness truth-table tests: passed
+  - `git diff --check`: passed
+- Risk:
+  - Readiness reports the first blocking reason and due-task count.
+  - The coverage report is read-only.
+
+## Stage 7 - PR-6 hardening
+
+- Commit: this stage
+- Files:
+  - `src/lib/rate-limit.ts`
+  - `src/lib/structured-logging.ts`
+  - `src/lib/structured-logging.test.ts`
+  - `src/app/admin/employees/[id]/page.tsx`
+  - `src/app/admin/employees/[id]/_components/EmployeeProfileTabs.tsx`
+  - `docs/ONBOARDING-RUNBOOK.md`
+  - `README.md`
+  - `AGENTS.md`
+- Results:
+  - `npx tsc --noEmit`: passed
+  - `npm run lint`: passed
+  - full Vitest and Playwright gates: pending final run
+  - `git diff --check`: passed

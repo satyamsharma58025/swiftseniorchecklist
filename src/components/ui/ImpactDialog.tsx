@@ -1,6 +1,6 @@
 "use client";
 
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useState } from "react";
 
 export function ImpactDialog({ open, title, counts, confirmText, onConfirm, onCancel }: {
   open: boolean;
@@ -10,15 +10,19 @@ export function ImpactDialog({ open, title, counts, confirmText, onConfirm, onCa
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const [typed, setTyped] = useState("");
   if (!open) return null;
   return (
-    <ConfirmDialog
-      open
-      title={title}
-      description={`This affects ${counts.map(({ label, count }) => `${count} ${label}`).join(", ")}. Type "${confirmText}" to confirm.`}
-      confirmLabel="Delete"
-      onConfirm={onConfirm}
-      onCancel={onCancel}
-    />
+    <div role="presentation" className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4">
+      <div role="alertdialog" aria-modal="true" aria-label={title} className="w-full max-w-md border-[3px] border-ink bg-white p-5 neo-shadow-lg">
+        <h2 className="brand-display text-2xl">{title}</h2>
+        <p className="mt-3 text-sm text-ink/75">This affects {counts.map(({ label, count }) => `${count} ${label}`).join(", ")}.</p>
+        <label className="mt-4 block text-sm font-bold">Type &quot;{confirmText}&quot;<input value={typed} onChange={(event) => setTyped(event.target.value)} className="neo-border mt-2 w-full px-3 py-2" /></label>
+        <div className="mt-5 flex justify-end gap-3">
+          <button type="button" onClick={onCancel} className="neo-border bg-paper px-4 py-2 font-bold">Cancel</button>
+          <button type="button" disabled={typed !== confirmText} onClick={onConfirm} className="neo-border bg-hot-pink px-4 py-2 font-bold disabled:opacity-40">Delete</button>
+        </div>
+      </div>
+    </div>
   );
 }

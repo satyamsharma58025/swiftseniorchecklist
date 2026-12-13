@@ -7,6 +7,7 @@ import {
   logCronFailed,
   logDispatchRecipient,
   containsSecrets,
+  logServiceCall,
 } from "@/lib/structured-logging";
 
 describe("structured logging", () => {
@@ -66,6 +67,7 @@ describe("structured logging", () => {
         jobName: "daily-sync",
         runDate: "2026-10-03",
       });
+
       expect(consoleSpy).toHaveBeenCalledWith(
         expect.stringContaining('"event":"cron_success"'),
       );
@@ -73,6 +75,30 @@ describe("structured logging", () => {
         expect.stringContaining('"jobName":"daily-sync"'),
       );
       consoleSpy.mockRestore();
+    });
+
+    describe("service call logging", () => {
+      it("logs actor, entity ids, duration, and outcome", () => {
+        const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+        logServiceCall({
+          service: "employee.update",
+          actorUserId: "actor-1",
+          entityIds: ["employee-1"],
+          durationMs: 12,
+          outcome: "success",
+          counts: { updated: 1 },
+        });
+        expect(JSON.parse(consoleSpy.mock.calls[0][0] as string)).toMatchObject({
+          event: "service_call",
+          service: "employee.update",
+          actorUserId: "actor-1",
+          entityIds: ["employee-1"],
+          durationMs: 12,
+          outcome: "success",
+          counts: { updated: 1 },
+        });
+        consoleSpy.mockRestore();
+      });
     });
 
     it("automatically adds timestamp if missing", () => {

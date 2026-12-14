@@ -26,7 +26,7 @@ function task(overrides: Partial<BulkActivationTaskSnapshot>): BulkActivationTas
 }
 
 describe("bulk activation plan", () => {
-  it("skips MANUAL- and inactive-employee tasks while making YEARLY tasks DAILY", () => {
+  it("makes every inactive task DAILY, including MANUAL- and inactive-employee tasks", () => {
     const plan = buildBulkActivationPlan([
       task({ id: "daily", taskCode: "TASK-DAILY" }),
       task({ id: "manual", taskCode: "MANUAL-1" }),
@@ -39,16 +39,13 @@ describe("bulk activation plan", () => {
       }),
     ]);
 
-    expect(plan.activatable.map(({ task: current }) => current.id)).toEqual(["daily", "yearly"]);
+    expect(plan.activatable.map(({ task: current }) => current.id)).toEqual(["daily", "manual", "inactive", "yearly"]);
     expect(plan.activatable.find(({ task }) => task.id === "yearly")?.policy).toMatchObject({
       cadence: "DAILY",
       scheduleDetail: null,
       defaulted: true,
     });
-    expect(plan.skipped.map(({ skipReason }) => skipReason).sort()).toEqual([
-      "EMPLOYEE_INACTIVE",
-      "MANUAL_TASK",
-    ]);
+    expect(plan.skipped).toEqual([]);
   });
 
   it("warns without skipping a task whose employee has no valid phone", () => {

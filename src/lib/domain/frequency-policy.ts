@@ -1,7 +1,7 @@
 import type { Cadence } from "@/lib/cadence";
 
 export type FrequencyPolicyResult = {
-  cadence: Cadence | "NEEDS_DATE";
+  cadence: Cadence;
   scheduleDetail: string | null;
   defaulted: boolean;
   note: string;

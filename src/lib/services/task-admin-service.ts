@@ -237,15 +237,12 @@ export async function bulkEditTasks(
   const todayKey = istDateKey();
   const updates = existing.map((task) => {
     if (input.operation === "ACTIVATE") {
-      if (task.taskCode.startsWith("MANUAL-")) return { error: "MANUAL_TASK" as const };
-      if (!task.employee.active) return { error: "EMPLOYEE_INACTIVE" as const };
       const policy = applyFrequencyPolicy({
         employeeName: task.employee.name,
         description: task.taskDescription,
         statedCadence: task.cadence,
         statedScheduleDetail: task.scheduleDetail,
       });
-      if (policy.cadence === "NEEDS_DATE") return { error: "NEEDS_DATE" as const };
       return {
         task,
         cadence: policy.cadence,

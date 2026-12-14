@@ -108,11 +108,8 @@ postgresIntegration("bulk activation service against real PostgreSQL", () => {
 
     try {
       const plan = await loadBulkActivationPlan(prisma, taskCodes);
-      expect(plan.activatable).toHaveLength(2);
-      expect(plan.skipped.map(({ skipReason }) => skipReason).sort()).toEqual([
-        "EMPLOYEE_INACTIVE",
-        "MANUAL_TASK",
-      ]);
+      expect(plan.activatable).toHaveLength(4);
+      expect(plan.skipped).toEqual([]);
       expect(await prisma.taskMaster.count({ where: { taskCode: { in: taskCodes }, active: true } })).toBe(0);
       expect(await prisma.taskMasterChange.count({ where: { taskMasterId: { in: tasks.map(({ id }) => id) } } })).toBe(0);
 
@@ -143,7 +140,7 @@ postgresIntegration("bulk activation service against real PostgreSQL", () => {
       });
 
       const runStartedAt = new Date();
-      expect(await commitBulkActivation(prisma, plan, "test-actor", todayKey, runId, runStartedAt)).toBe(2);
+      expect(await commitBulkActivation(prisma, plan, "test-actor", todayKey, runId, runStartedAt)).toBe(4);
       const committed = await prisma.taskMaster.findUniqueOrThrow({
         where: { id: dailyTask.id },
         select: { active: true, cadence: true, scheduleDetail: true, scheduleEffectiveFrom: true },
@@ -167,8 +164,8 @@ postgresIntegration("bulk activation service against real PostgreSQL", () => {
       expect(await commitBulkActivation(prisma, rerunPlan, "test-actor", todayKey, `${runId}-rerun`, new Date())).toBe(0);
 
       const verified = await verifyBulkActivation(prisma, "test-actor", runId);
-      expect(verified.taskCount).toBe(2);
-      expect(verified.auditCount).toBe(2);
+      expect(verified.taskCount).toBe(4);
+      expect(verified.auditCount).toBe(4);
 
       await prisma.dailyChecklistItem.create({
         data: {
@@ -197,7 +194,7 @@ postgresIntegration("bulk activation service against real PostgreSQL", () => {
       });
 
       expect(await rollbackBulkActivation(prisma, "test-actor", runId, todayKey)).toMatchObject({
-        changed: 2,
+        changed: 4,
         removedChecklists: 1,
         removedQueueItems: 1,
       });

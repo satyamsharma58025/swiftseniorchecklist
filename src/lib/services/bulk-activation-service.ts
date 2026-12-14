@@ -31,7 +31,7 @@ export type BulkActivationTaskSnapshot = {
 export type BulkActivationPlanItem = {
   task: BulkActivationTaskSnapshot;
   policy: FrequencyPolicyResult;
-  skipReason: "MANUAL_TASK" | "EMPLOYEE_INACTIVE" | "NEEDS_DATE" | null;
+  skipReason: null;
   phoneWarning: boolean;
 };
 
@@ -44,38 +44,8 @@ export type BulkActivationPlan = {
 type ActivationDatabase = Pick<PrismaClient, "$transaction" | "taskMaster" | "taskMasterChange">;
 type ActivationTransaction = Pick<Prisma.TransactionClient, "taskMaster" | "taskMasterChange">;
 
-function isManualTask(taskCode: string): boolean {
-  return taskCode.startsWith("MANUAL-");
-}
-
 export function buildBulkActivationPlan(tasks: readonly BulkActivationTaskSnapshot[]): BulkActivationPlan {
   const items = tasks.map((task): BulkActivationPlanItem => {
-    if (isManualTask(task.taskCode)) {
-      return {
-        task,
-        policy: {
-          cadence: task.cadence as FrequencyPolicyResult["cadence"],
-          scheduleDetail: task.scheduleDetail,
-          defaulted: false,
-          note: "MANUAL- task excluded",
-        },
-        skipReason: "MANUAL_TASK",
-        phoneWarning: !toWhatsAppNumber(task.employeePhone),
-      };
-    }
-    if (!task.employeeActive) {
-      return {
-        task,
-        policy: {
-          cadence: task.cadence as FrequencyPolicyResult["cadence"],
-          scheduleDetail: task.scheduleDetail,
-          defaulted: false,
-          note: "employee inactive",
-        },
-        skipReason: "EMPLOYEE_INACTIVE",
-        phoneWarning: !toWhatsAppNumber(task.employeePhone),
-      };
-    }
     const policy = applyFrequencyPolicy({
       employeeName: task.employeeName,
       description: task.taskDescription,
@@ -85,7 +55,7 @@ export function buildBulkActivationPlan(tasks: readonly BulkActivationTaskSnapsh
     return {
       task,
       policy,
-      skipReason: policy.cadence === "NEEDS_DATE" ? "NEEDS_DATE" : null,
+      skipReason: null,
       phoneWarning: !toWhatsAppNumber(task.employeePhone),
     };
   });
@@ -175,7 +145,7 @@ export async function commitBulkActivationInTransaction(
         updatedAt: task.updatedAt,
       },
       data: {
-        cadence: item.policy.cadence === "NEEDS_DATE" ? task.cadence : item.policy.cadence,
+        cadence: item.policy.cadence,
         scheduleDetail: item.policy.scheduleDetail,
         ...taskActiveUpdateData(false, true, effectiveFromKey),
       },

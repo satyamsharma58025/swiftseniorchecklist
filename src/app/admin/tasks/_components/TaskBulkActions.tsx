@@ -55,10 +55,6 @@ export function TaskBulkActions({
 
   function activate() {
     setError(null);
-    if (selectedTasks.some((task) => task.taskCode.startsWith("MANUAL-") || !task.employeeActive)) {
-      setError("MANUAL- tasks and tasks for inactive employees cannot be activated.");
-      return;
-    }
     try {
       const proposals = selectedTasks.map((task) => {
         const policy = applyFrequencyPolicy({

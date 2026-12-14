@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { ConfirmDialog } from "@/app/admin/_components/ConfirmDialog";
+import { ImpactDialog } from "@/components/ui/ImpactDialog";
 
 type DeletePreview = {
   checklistItems: number;
@@ -73,28 +73,21 @@ export function DeleteTaskButton({ taskId, taskCode }: { taskId: string; taskCod
       >
         {isLoading && !preview ? "Loading…" : "Delete"}
       </button>
-      <ConfirmDialog
+      <ImpactDialog
         open={Boolean(preview)}
         title={`Delete ${taskCode}?`}
-        confirmLabel="Permanently delete"
+        counts={records.map(([label, count]) => ({ label, count }))}
+        confirmText={taskCode}
         busy={isLoading}
         error={error}
         onConfirm={deleteTask}
-        onClose={() => {
+        onCancel={() => {
           if (!isLoading) {
             setPreview(null);
             setError(null);
           }
         }}
-      >
-        <p>This permanently deletes the Task Master entry and the following linked records:</p>
-        {preview ? (
-          <ul className="mt-3 list-disc space-y-1 pl-5 font-semibold">
-            {records.map(([label, count]) => <li key={label}>{label}: {count}</li>)}
-          </ul>
-        ) : null}
-        {error && !preview ? <p className="mt-3">{error}</p> : null}
-      </ConfirmDialog>
+      />
       {error && !preview ? <p role="alert" className="mt-2 text-xs font-bold text-red-800">{error}</p> : null}
     </>
   );

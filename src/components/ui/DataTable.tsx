@@ -25,6 +25,8 @@ export function DataTable({
   pageSize = 10,
   loading = false,
   selectable = false,
+  selectionToolbar,
+  initialFilters = {},
 }: {
   columns: DataTableColumn[];
   rows: DataTableRow[];
@@ -34,9 +36,11 @@ export function DataTable({
   pageSize?: number;
   loading?: boolean;
   selectable?: boolean;
+  selectionToolbar?: (selectedIds: readonly string[]) => ReactNode;
+  initialFilters?: Record<string, string>;
 }) {
   const [query, setQuery] = useState("");
-  const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
+  const [activeFilters, setActiveFilters] = useState<Record<string, string>>(initialFilters);
   const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" } | null>(null);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -84,6 +88,11 @@ export function DataTable({
           </select>
         ))}
       </div>
+      {selectable && selected.size > 0 && selectionToolbar ? (
+        <div className="neo-border bg-cyber-cyan p-3">
+          {selectionToolbar([...selected])}
+        </div>
+      ) : null}
       <section className="overflow-hidden border-[3px] border-ink bg-white neo-shadow-sm">
         <div data-table-scroll className="overflow-x-auto">
           <table data-responsive-table="true" className="min-w-full border-collapse text-left text-sm">

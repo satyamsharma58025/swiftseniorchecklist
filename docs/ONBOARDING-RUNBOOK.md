@@ -33,6 +33,57 @@ CONFIRM_PROD=YES DIRECT_URL='...' DATABASE_URL='...' \
 The CLI refuses commits before 20:00 IST unless `--allow-early` is explicitly
 approved. It verifies the production database host and never reads `.env`.
 
+## Activate all inactive recurring tasks
+
+The audit is SELECT-only and never reads `.env`:
+
+```sh
+DIRECT_URL='<provided DIRECT_URL>' npx tsx scripts/sow-audit-inactive.ts
+```
+
+The activation script defaults to dry-run. It applies the frequency policy,
+skips `MANUAL-` tasks, inactive employees, and yearly tasks without dates, and
+warns when an employee has no valid phone:
+
+```sh
+DIRECT_URL='<provided DIRECT_URL>' npx tsx scripts/activate-all-inactive-tasks.ts
+```
+
+Operator-only production commit:
+
+```sh
+DIRECT_URL='<provided DIRECT_URL>' CONFIRM_PROD=YES \
+  npx tsx scripts/activate-all-inactive-tasks.ts \
+  --commit --actor-user-id=<user-id> --allow-early
+```
+
+The commit prints the activation run ID. Verify it with:
+
+```sh
+DIRECT_URL='<provided DIRECT_URL>' \
+  npx tsx scripts/activate-all-inactive-tasks.ts \
+  --verify --run-id=<run-id> --actor-user-id=<user-id>
+```
+
+Rollback only tasks and untouched future rows from that run:
+
+```sh
+DIRECT_URL='<provided DIRECT_URL>' CONFIRM_PROD=YES \
+  npx tsx scripts/activate-all-inactive-tasks.ts \
+  --rollback --commit --run-id=<run-id> --actor-user-id=<user-id> --allow-early
+```
+
+Optional phone update (audited through the employee service):
+
+```sh
+--set-phone="Full Name=+91XXXXXXXXXX"
+```
+
+The `/admin/tasks` master list also provides Activate, Deactivate, and Change
+schedule actions for selected tasks. Tasks with invalid schedules open a
+frequency-policy preview before saving. Use the "Inactive only" filter or the
+inactive-task link on `/admin/readiness` and the dashboard to review them.
+
 ## Revert
 
 Use the **Revert this run** action in the wizard. It deactivates tasks created

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { ConfirmDialog } from "@/app/admin/_components/ConfirmDialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ImpactDialog } from "@/components/ui/ImpactDialog";
 
 type DeletePreview = {
   tasks: number;
@@ -110,35 +111,37 @@ export function EmployeeActions({
       {error && action === null ? <p role="alert" className="mt-2 text-xs font-bold text-red-800">{error}</p> : null}
 
       <ConfirmDialog
-        open={action !== null}
-        title={deleting ? `Delete ${employeeName}?` : `${action === "archive" ? "Archive" : "Restore"} ${employeeName}?`}
-        confirmLabel={deleting ? "Permanently delete" : action === "archive" ? "Archive employee" : "Restore employee"}
-        busy={isLoading}
-        error={error}
+        open={action !== null && !deleting}
+        title={`${action === "archive" ? "Archive" : "Restore"} ${employeeName}?`}
+        description={action === "archive"
+          ? "The employee will be hidden from active employee selections and will not receive newly generated recurring checklist tasks. Existing checklist history is preserved."
+          : "The employee will become active again. Their active Task Master tasks will be eligible for future daily checklists; existing history remains unchanged."}
+        confirmLabel={action === "archive" ? "Archive employee" : "Restore employee"}
         onConfirm={confirmAction}
-        onClose={() => {
+        onCancel={() => {
           if (!isLoading) {
             setAction(null);
             setPreview(null);
             setError(null);
           }
         }}
-      >
-        {deleting ? (
-          <>
-            <p>This permanently deletes the employee and linked records:</p>
-            {preview ? (
-              <ul className="mt-3 list-disc space-y-1 pl-5 font-semibold">
-                {records.map(([label, count]) => <li key={label}>{label}: {count}</li>)}
-              </ul>
-            ) : null}
-          </>
-        ) : action === "archive" ? (
-          <p>The employee will be hidden from active employee selections and will not receive newly generated recurring checklist tasks. Existing checklist history is preserved. You can restore the employee later.</p>
-        ) : (
-          <p>The employee will become active again. Their active Task Master tasks will be eligible for future daily checklists; existing history remains unchanged.</p>
-        )}
-      </ConfirmDialog>
+      />
+      <ImpactDialog
+        open={deleting}
+        title={`Delete ${employeeName}?`}
+        counts={records.map(([label, count]) => ({ label, count }))}
+        confirmText={employeeName}
+        busy={isLoading}
+        error={error}
+        onConfirm={confirmAction}
+        onCancel={() => {
+          if (!isLoading) {
+            setAction(null);
+            setPreview(null);
+            setError(null);
+          }
+        }}
+      />
     </>
   );
 }

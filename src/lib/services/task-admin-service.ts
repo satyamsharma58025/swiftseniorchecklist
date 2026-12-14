@@ -1,6 +1,8 @@
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
-import { dbDate, istDateKey } from "@/lib/dates";
+import { validateScheduleDetail, type Cadence } from "@/lib/cadence";
+import { addDays, dbDate, istDateKey } from "@/lib/dates";
+import { applyFrequencyPolicy } from "@/lib/domain/frequency-policy";
 import { taskActiveUpdateData } from "@/lib/task-activation";
 import { logServiceCall } from "@/lib/structured-logging";
 import {
@@ -17,6 +19,14 @@ type TaskDatabase = Pick<
 >;
 
 class StaleTaskError extends Error {}
+
+export type BulkTaskEditInput = {
+  taskIds: string[];
+  operation: "ACTIVATE" | "DEACTIVATE" | "CHANGE_SCHEDULE";
+  expectedUpdatedAt: Record<string, string>;
+  cadence?: Cadence;
+  scheduleDetail?: string | null;
+};
 
 export async function createTask(
   database: TaskDatabase,
@@ -109,6 +119,7 @@ export async function editTask(
     logServiceCall({ service: "task.edit", actorUserId, entityIds: [id], durationMs: Date.now() - started, outcome: "failed", errorCode: "TASK_NOT_FOUND" });
     return { error: "TASK_NOT_FOUND" as const };
   }
+
   if (isOneOffTaskCode(existing.taskCode)) return { error: "ONE_OFF_TASK" as const };
   if (existing.updatedAt.toISOString() !== input.expectedUpdatedAt) return { error: "STALE_TASK" as const };
 
@@ -192,4 +203,118 @@ export async function editTask(
     logServiceCall({ service: "task.edit", actorUserId, entityIds: [id], durationMs: Date.now() - started, outcome: "failed", errorCode: error instanceof Error ? error.message : "UNKNOWN" });
     throw error;
   }
+}
+
+export async function bulkEditTasks(
+  database: TaskDatabase,
+  actorUserId: string,
+  input: BulkTaskEditInput,
+) {
+  const uniqueIds = [...new Set(input.taskIds)];
+  if (!uniqueIds.length) return { error: "NO_TASKS" as const };
+  const existing = await database.taskMaster.findMany({
+    where: { id: { in: uniqueIds } },
+    select: {
+      id: true,
+      taskCode: true,
+      employeeId: true,
+      taskDescription: true,
+      cadence: true,
+      scheduleDetail: true,
+      active: true,
+      scheduleEffectiveFrom: true,
+      updatedAt: true,
+      employee: { select: { name: true, active: true } },
+    },
+  });
+  if (existing.length !== uniqueIds.length) return { error: "TASK_NOT_FOUND" as const };
+  for (const task of existing) {
+    if (task.updatedAt.toISOString() !== input.expectedUpdatedAt[task.id]) {
+      return { error: "STALE_TASK" as const };
+    }
+  }
+
+  const todayKey = istDateKey();
+  const tomorrowKey = istDateKey(addDays(istDateKey(), 1));
+  const updates = existing.map((task) => {
+    if (input.operation === "ACTIVATE") {
+      if (task.taskCode.startsWith("MANUAL-")) return { error: "MANUAL_TASK" as const };
+      if (!task.employee.active) return { error: "EMPLOYEE_INACTIVE" as const };
+      const policy = applyFrequencyPolicy({
+        employeeName: task.employee.name,
+        description: task.taskDescription,
+        statedCadence: task.cadence,
+        statedScheduleDetail: task.scheduleDetail,
+      });
+      if (policy.cadence === "NEEDS_DATE") return { error: "NEEDS_DATE" as const };
+      return {
+        task,
+        cadence: policy.cadence,
+        scheduleDetail: policy.scheduleDetail,
+        active: true,
+        scheduleEffectiveFrom: dbDate(tomorrowKey),
+        reason: policy.defaulted
+          ? `Bulk task update | default frequency applied: ${policy.cadence}/${policy.scheduleDetail ?? "no-detail"}`
+          : "Bulk task update",
+      };
+    }
+    if (input.operation === "DEACTIVATE") {
+      return {
+        task,
+        cadence: task.cadence,
+        scheduleDetail: task.scheduleDetail,
+        active: false,
+        scheduleEffectiveFrom: task.scheduleEffectiveFrom,
+        reason: "Bulk task update",
+      };
+    }
+    if (!input.cadence || !validateScheduleDetail(input.cadence, input.scheduleDetail).valid) {
+      return { error: "INVALID_SCHEDULE" as const };
+    }
+    return {
+      task,
+      cadence: input.cadence,
+      scheduleDetail: input.scheduleDetail ?? null,
+      active: task.active,
+      scheduleEffectiveFrom: dbDate(todayKey),
+      reason: "Bulk task update",
+    };
+  });
+  const error = updates.find((update) => "error" in update);
+  if (error && "error" in error) return { error: error.error };
+
+  try {
+    await database.$transaction(async (tx) => {
+      for (const update of updates) {
+        if ("error" in update) continue;
+        const { task } = update;
+        const updated = await tx.taskMaster.updateMany({
+          where: { id: task.id, updatedAt: task.updatedAt },
+          data: {
+            cadence: update.cadence,
+            scheduleDetail: update.scheduleDetail,
+            active: update.active,
+            scheduleEffectiveFrom: update.scheduleEffectiveFrom,
+          },
+        });
+        if (updated.count !== 1) throw new StaleTaskError();
+        await tx.taskMasterChange.create({
+          data: {
+            taskMasterId: task.id,
+            actorUserId,
+            changes: {
+              active: { from: task.active, to: update.active },
+              cadence: { from: task.cadence, to: update.cadence },
+              scheduleDetail: { from: task.scheduleDetail, to: update.scheduleDetail },
+            } as Prisma.InputJsonObject,
+            reason: update.reason,
+          },
+        });
+      }
+    });
+  } catch (caught) {
+    if (caught instanceof StaleTaskError) return { error: "STALE_TASK" as const };
+    throw caught;
+  }
+  return { ok: true as const, changed: updates.length };
 }

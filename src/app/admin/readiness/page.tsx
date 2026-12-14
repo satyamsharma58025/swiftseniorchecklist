@@ -3,6 +3,7 @@ import { Gauge } from "lucide-react";
 import { AdminPageShell } from "@/components/ui/AdminPageShell";
 import { DataTable } from "@/components/ui/DataTable";
 import { addDays, istDateKey } from "@/lib/dates";
+import { prisma } from "@/lib/prisma";
 import { loadReadinessRows } from "@/lib/readiness";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,10 @@ export const metadata = { title: "Dispatch readiness" };
 export default async function ReadinessPage({ searchParams }: { searchParams?: Promise<{ date?: string }> }) {
   const params = (await searchParams) ?? {};
   const targetDate = params.date ?? istDateKey(addDays(istDateKey(), 1));
-  const rows = await loadReadinessRows(targetDate);
+  const [rows, inactiveCount] = await Promise.all([
+    loadReadinessRows(targetDate),
+    prisma.taskMaster.count({ where: { active: false } }),
+  ]);
   const ready = rows.filter((row) => row.ready).length;
 
   return (
@@ -20,6 +24,9 @@ export default async function ReadinessPage({ searchParams }: { searchParams?: P
         <label className="block text-sm font-black">Target IST date<input name="date" type="date" defaultValue={targetDate} className="neo-border mt-2 w-full px-3 py-2" /></label>
         <button type="submit" className="neo-press neo-border mt-3 bg-sun-yellow px-4 py-2 font-black">Refresh</button>
       </form>
+      <a href="/admin/tasks?inactiveOnly=true&tab=master" className="neo-border inline-flex bg-sun-yellow px-4 py-3 font-black">
+        {inactiveCount} inactive tasks
+      </a>
       <DataTable
         columns={[
           { key: "employee", label: "Employee", sortable: true },

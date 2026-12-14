@@ -30,7 +30,7 @@ export default async function DashboardPage({
   }
   const date = dbDate(selectedDate);
   const sortOrder = params.sort === "name" ? "name" : "progress";
-  const [employees, items] = await Promise.all([
+  const [employees, items, inactiveTaskCount] = await Promise.all([
     prisma.employee.findMany({
       select: { id: true, name: true, designation: true },
       orderBy: { name: "asc" },
@@ -49,6 +49,7 @@ export default async function DashboardPage({
       },
       orderBy: [{ employeeName: "asc" }, { taskDescription: "asc" }],
     }),
+    prisma.taskMaster.count({ where: { active: false } }),
   ]);
 
   const employeeStats = employees.map((employee) => {
@@ -156,6 +157,7 @@ export default async function DashboardPage({
             syncTime={syncTime ?? null}
             heartbeatAge={heartbeatAge}
             readiness={readinessSummary}
+            inactiveTasks={inactiveTaskCount}
           />
 
           <div className="neo-border bg-white p-5 neo-shadow-sm md:p-6">

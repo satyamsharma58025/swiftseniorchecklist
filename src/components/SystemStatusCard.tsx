@@ -6,11 +6,13 @@ export function SystemStatusCard({
   syncTime,
   heartbeatAge,
   readiness,
+  inactiveTasks,
 }: {
   health: DailyHealth | null;
   syncTime: string | null;
   heartbeatAge: number | null;
   readiness?: { ready: number; blocked: number };
+  inactiveTasks?: number;
 }) {
   if (!health) {
     return (
@@ -22,6 +24,12 @@ export function SystemStatusCard({
           <Link href="/admin/readiness" className="neo-border mt-4 flex justify-between bg-cyber-cyan p-3 font-bold text-ink">
             <span>Tomorrow readiness</span>
             <span>{readiness.ready} ready / {readiness.blocked} blocked</span>
+          </Link>
+        ) : null}
+        {typeof inactiveTasks === "number" ? (
+          <Link href="/admin/tasks?inactiveOnly=true&tab=master" className="neo-border mt-4 flex justify-between bg-sun-yellow p-3 font-bold text-ink">
+            <span>Inactive tasks</span>
+            <span>{inactiveTasks}</span>
           </Link>
         ) : null}
       </div>
@@ -49,6 +57,12 @@ export function SystemStatusCard({
           <Link href="/admin/readiness" className="neo-border flex items-center justify-between bg-cyber-cyan p-3 font-bold text-ink">
             <span>Tomorrow readiness</span>
             <span>{readiness.ready} ready / {readiness.blocked} blocked</span>
+          </Link>
+        ) : null}
+        {typeof inactiveTasks === "number" ? (
+          <Link href="/admin/tasks?inactiveOnly=true&tab=master" className="neo-border flex items-center justify-between bg-sun-yellow p-3 font-bold text-ink">
+            <span>Inactive tasks</span>
+            <span>{inactiveTasks}</span>
           </Link>
         ) : null}
         <div className="flex items-center justify-between gap-3">

@@ -40,6 +40,7 @@ type SetPhone = { name: string; phone: string };
 type Options = {
   commit: boolean;
   rollback: boolean;
+  verify: boolean;
   allowEarly: boolean;
   actorUserId: string | null;
   setPhone: SetPhone | null;
@@ -79,14 +80,14 @@ function printTarget(directUrl: string): void {
 }
 
 function parseOptions(args: string[]): Options {
-  const allowed = new Set(["--commit", "--rollback", "--allow-early"]);
+  const allowed = new Set(["--commit", "--rollback", "--verify", "--allow-early"]);
   const invalid = args.filter((arg) =>
     !allowed.has(arg) &&
     !arg.startsWith("--actor-user-id=") &&
     !arg.startsWith("--set-phone="),
   );
   if (invalid.length) {
-    throw new Error("Usage: tsx scripts/activate-sow-batch-4.ts [--rollback] [--commit --actor-user-id=<id> --allow-early] [--set-phone=\"Full Name=+91...\"]");
+    throw new Error("Usage: tsx scripts/activate-sow-batch-4.ts [--rollback] [--verify --actor-user-id=<id>] [--commit --actor-user-id=<id> --allow-early] [--set-phone=\"Full Name=+91...\"]");
   }
   const actorArgs = args.filter((arg) => arg.startsWith("--actor-user-id="));
   const actorUserId = actorArgs[0]?.slice("--actor-user-id=".length) ?? null;
@@ -107,9 +108,14 @@ function parseOptions(args: string[]): Options {
   if (args.includes("--rollback") && setPhone) {
     throw new Error("--set-phone is only supported for activation.");
   }
+  const verify = args.includes("--verify");
+  if (verify && (args.includes("--commit") || args.includes("--rollback") || setPhone)) {
+    throw new Error("--verify cannot be combined with --commit, --rollback, or --set-phone.");
+  }
   return {
     commit: args.includes("--commit"),
     rollback: args.includes("--rollback"),
+    verify,
     allowEarly: args.includes("--allow-early"),
     actorUserId,
     setPhone,
@@ -486,6 +492,12 @@ async function main(): Promise<void> {
   const prisma: PrismaClient = new PrismaClient({ datasources: { db: { url: directUrl } } });
   try {
     const scope = await loadScope(prisma, tomorrowKey);
+    if (options.verify) {
+      const actorUserId = await assertActorExists(prisma, options.actorUserId);
+      await verifyCommit(prisma, actorUserId, tomorrowKey);
+      await printReadiness(directUrl, tomorrowKey, scope.tasks.map(({ employeeId }) => employeeId));
+      return;
+    }
     if (options.rollback) {
       const rows = await loadRollbackRows(prisma, scope.tasks.map(({ id }) => id), dbDate(todayKey));
       const plan = rollbackRowsToRemove(rows.checklists, rows.queueItems);

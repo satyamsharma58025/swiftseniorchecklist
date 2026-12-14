@@ -4,9 +4,9 @@
 
 1. Set `ENABLE_ONBOARDING_WIZARD=true` for MANAGER rollout.
 2. Open `/admin/onboarding`.
-3. Upload a `.xls` or `.xlsx` file up to 5 MB.
-4. Review exact/fuzzy employee matches.
-5. Supply a phone for each new employee.
+3. Enter the employee name and add one or more tasks.
+4. For a new employee, supply a phone number.
+5. Review the employee match and task details.
 6. Resolve every `CONFIRM` and schedule confirmation.
 7. Activate for the target date, normally tomorrow IST.
 8. Open `/admin/readiness` and verify the intended employees are ready.

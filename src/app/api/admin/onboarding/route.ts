@@ -58,6 +58,18 @@ function hasSupportedMagic(buffer: Buffer): boolean {
   return zip || cfb;
 }
 
+export async function GET() {
+  const authorizationError = await managerAuthorizationError();
+  if (authorizationError) return authorizationError;
+
+  const employees = await prisma.employee.findMany({
+    where: { active: true },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
+  return NextResponse.json({ employees });
+}
+
 export async function POST(request: Request) {
   const authorizationError = await managerAuthorizationError();
   if (authorizationError) return authorizationError;

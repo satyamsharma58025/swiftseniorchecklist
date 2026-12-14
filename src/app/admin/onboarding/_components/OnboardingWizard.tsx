@@ -14,8 +14,28 @@ type PreviewEmployee = JdEmployee & {
   similarity?: number;
 };
 
+type ManualTaskDraft = {
+  lineNumber: string;
+  description: string;
+  cadence: JdTask["cadence"];
+  scheduleDetail: string;
+};
+
+type CandidateEmployee = {
+  id: string;
+  name: string;
+};
+
 function tomorrowKey(): string {
   return istDateKey(addDays(istDateKey(), 1));
+}
+
+function normalizeName(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+}
+
+function emptyTask(lineNumber: number): ManualTaskDraft {
+  return { lineNumber: String(lineNumber), description: "", cadence: "DAILY", scheduleDetail: "" };
 }
 
 export function OnboardingWizard() {
@@ -24,6 +44,9 @@ export function OnboardingWizard() {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
+  const [manualName, setManualName] = useState("");
+  const [manualPhone, setManualPhone] = useState("");
+  const [manualTasks, setManualTasks] = useState<ManualTaskDraft[]>([emptyTask(1)]);
 
   const blocking = useMemo(() => {
     const problems: string[] = [];
@@ -48,27 +71,91 @@ export function OnboardingWizard() {
       : employee));
   }
 
-  async function upload(event: React.FormEvent<HTMLFormElement>) {
+  function removeEmployee(index: number) {
+    setEmployees((current) => current.filter((_, employeeIndex) => employeeIndex !== index));
+  }
+
+  function updateManualTask(index: number, patch: Partial<ManualTaskDraft>) {
+    setManualTasks((current) => current.map((task, taskIndex) => taskIndex === index ? { ...task, ...patch } : task));
+  }
+
+  function addManualTask() {
+    setManualTasks((current) => [...current, emptyTask(current.length + 1)]);
+  }
+
+  function removeManualTask(index: number) {
+    setManualTasks((current) => current.filter((_, taskIndex) => taskIndex !== index));
+  }
+
+  async function addManualEmployee(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setMessage(null);
-    const file = (event.currentTarget.elements.namedItem("file") as HTMLInputElement).files?.[0];
-    if (!file) {
-      setMessage("Choose a workbook.");
+
+    const sourceName = manualName.trim();
+    if (!sourceName) {
+      setMessage("Enter an employee name.");
       setBusy(false);
       return;
     }
-    const form = new FormData();
-    form.set("file", file);
-    const response = await fetch("/api/admin/onboarding", { method: "POST", body: form });
+
+    const parsedTasks: JdTask[] = [];
+    for (const draft of manualTasks) {
+      const lineNumber = Number.parseInt(draft.lineNumber, 10);
+      const description = draft.description.trim();
+      if (!Number.isInteger(lineNumber) || lineNumber <= 0 || !description) {
+        setMessage("Every task needs a positive line number and description.");
+        setBusy(false);
+        return;
+      }
+      const scheduleDetail = draft.cadence === "DAILY" || draft.cadence === "AS_REQUIRED" || draft.cadence === "CONFIRM"
+        ? null
+        : draft.scheduleDetail.trim() || "TODO_CONFIRM";
+      parsedTasks.push({
+        lineNumber,
+        description,
+        cadence: draft.cadence,
+        frequencyText: draft.cadence,
+        scheduleDetail,
+      });
+    }
+
+    if (!parsedTasks.length) {
+      setMessage("Add at least one task.");
+      setBusy(false);
+      return;
+    }
+
+    const response = await fetch("/api/admin/onboarding");
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      setMessage(payload?.message ?? payload?.error ?? "Unable to parse workbook.");
+      setMessage(payload?.message ?? payload?.error ?? "Unable to load existing employees.");
       setBusy(false);
       return;
     }
-    setEmployees(payload.employees ?? []);
-    setMessage(`Dry-run ready: ${payload.employees?.length ?? 0} employees parsed.`);
+
+    const candidates = Array.isArray(payload.employees) ? payload.employees as CandidateEmployee[] : [];
+    const exact = candidates.find((candidate) => normalizeName(candidate.name) === normalizeName(sourceName));
+    if (!exact && !manualPhone.trim()) {
+      setMessage("Phone is required for a new employee.");
+      setBusy(false);
+      return;
+    }
+
+    const employee: PreviewEmployee = {
+      sheetName: "Manual entry",
+      sourceName: exact?.name ?? sourceName,
+      nameCell: exact?.name ?? sourceName,
+      phone: exact ? undefined : manualPhone.trim(),
+      matchEmployeeId: exact?.id,
+      matchStatus: exact ? "exact" : "create",
+      tasks: parsedTasks,
+    };
+    setEmployees((current) => [...current, employee]);
+    setManualName("");
+    setManualPhone("");
+    setManualTasks([emptyTask(1)]);
+    setMessage(exact ? `Added ${exact.name} for review.` : `Added ${sourceName} as a new employee for review.`);
     setBusy(false);
   }
 
@@ -106,9 +193,49 @@ export function OnboardingWizard() {
 
   return (
     <div className="space-y-6">
-      <form onSubmit={upload} className="border-[3px] border-ink bg-white p-5 neo-shadow-sm">
-        <label className="block text-sm font-black">Job-description workbook<input name="file" type="file" accept=".xls,.xlsx" className="mt-2 block w-full" /></label>
-        <button type="submit" disabled={busy} className="neo-press neo-border mt-4 bg-electric-lime px-4 py-3 font-black disabled:opacity-60">Upload and dry-run</button>
+      <form onSubmit={addManualEmployee} className="border-[3px] border-ink bg-white p-5 neo-shadow-sm">
+        <h2 className="brand-display text-2xl">Add employee and tasks</h2>
+        <p className="mt-2 text-sm text-ink/70">Enter the employee name. Existing employees are matched automatically; new employees require a phone number.</p>
+
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <label className="block text-sm font-black">Employee name
+            <input value={manualName} onChange={(event) => setManualName(event.target.value)} className="neo-border mt-2 w-full px-3 py-2" placeholder="Employee name" />
+          </label>
+          <label className="block text-sm font-black">Phone for a new employee
+            <PhoneInput value={manualPhone} onChange={setManualPhone} />
+          </label>
+        </div>
+
+        <div className="mt-5 space-y-3">
+          {manualTasks.map((task, taskIndex) => (
+            <div key={taskIndex} className="grid gap-3 border-t-[3px] border-ink pt-3 md:grid-cols-[5rem_1fr_10rem_10rem_auto]">
+              <label className="text-sm font-black">Line
+                <input value={task.lineNumber} onChange={(event) => updateManualTask(taskIndex, { lineNumber: event.target.value })} inputMode="numeric" className="neo-border mt-1 w-full px-2 py-2" />
+              </label>
+              <label className="text-sm font-black">Task description
+                <input value={task.description} onChange={(event) => updateManualTask(taskIndex, { description: event.target.value })} className="neo-border mt-1 w-full px-2 py-2" />
+              </label>
+              <label className="text-sm font-black">Cadence
+                <select value={task.cadence} onChange={(event) => updateManualTask(taskIndex, { cadence: event.target.value as JdTask["cadence"], scheduleDetail: event.target.value === "DAILY" || event.target.value === "AS_REQUIRED" || event.target.value === "CONFIRM" ? "" : task.scheduleDetail })} className="neo-border mt-1 w-full px-2 py-2">
+                  {["DAILY", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "AS_REQUIRED", "CONFIRM"].map((cadence) => <option key={cadence} value={cadence}>{cadence}</option>)}
+                </select>
+              </label>
+              {task.cadence === "DAILY" || task.cadence === "AS_REQUIRED" || task.cadence === "CONFIRM" ? (
+                <span className="self-end pb-2 text-sm text-ink/70">{task.cadence === "AS_REQUIRED" ? "Excluded" : task.cadence === "CONFIRM" ? "Confirmation required" : "Every day"}</span>
+              ) : (
+                <label className="text-sm font-black">Schedule
+                  <input value={task.scheduleDetail} onChange={(event) => updateManualTask(taskIndex, { scheduleDetail: event.target.value })} placeholder="Monday or day 1" className="neo-border mt-1 w-full px-2 py-2" />
+                </label>
+              )}
+              {manualTasks.length > 1 ? <button type="button" onClick={() => removeManualTask(taskIndex)} className="neo-press neo-border self-end bg-hot-pink px-3 py-2 font-black">Remove</button> : null}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button type="button" onClick={addManualTask} className="neo-press neo-border bg-cyber-cyan px-4 py-3 font-black">Add another task</button>
+          <button type="submit" disabled={busy} className="neo-press neo-border bg-electric-lime px-4 py-3 font-black disabled:opacity-60">Add employee to review</button>
+        </div>
       </form>
 
       {message ? <InlineResult message={message} tone={blocking.length ? "error" : "success"} /> : null}
@@ -127,9 +254,14 @@ export function OnboardingWizard() {
           ) : null}
 
           {employees.map((employee, employeeIndex) => (
-            <section key={`${employee.sheetName}-${employee.sourceName}`} className="border-[3px] border-ink bg-white p-5 neo-shadow-sm">
-              <h2 className="brand-display text-2xl">{employee.sourceName}</h2>
-              <p className="mt-1 text-sm text-ink/70">Sheet: {employee.sheetName} · Match: {employee.matchStatus}{employee.matchName ? ` (${employee.matchName})` : ""}</p>
+            <section key={`${employee.sheetName}-${employee.sourceName}-${employeeIndex}`} className="border-[3px] border-ink bg-white p-5 neo-shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="brand-display text-2xl">{employee.sourceName}</h2>
+                  <p className="mt-1 text-sm text-ink/70">Match: {employee.matchStatus}{employee.matchName ? ` (${employee.matchName})` : ""}</p>
+                </div>
+                <button type="button" onClick={() => removeEmployee(employeeIndex)} className="neo-press neo-border bg-hot-pink px-3 py-2 font-black">Remove employee</button>
+              </div>
               {employee.matchStatus === "create" ? (
                 <label className="mt-4 block text-sm font-black">Phone required for new employee<PhoneInput value={employee.phone ?? ""} onChange={(phone) => updateEmployee(employeeIndex, { phone })} /></label>
               ) : null}
@@ -142,7 +274,7 @@ export function OnboardingWizard() {
                   <div key={`${task.lineNumber}-${task.description}`} className="grid gap-3 border-t-[3px] border-ink pt-3 md:grid-cols-[5rem_1fr_10rem_10rem]">
                     <span className="font-black">{task.lineNumber}</span>
                     <span>{task.description}</span>
-                    <select value={task.cadence} onChange={(event) => updateTask(employeeIndex, taskIndex, { cadence: event.target.value as JdTask["cadence"], scheduleDetail: event.target.value === "DAILY" || event.target.value === "AS_REQUIRED" ? null : task.scheduleDetail })} className="neo-border bg-white px-2 py-2">
+                    <select value={task.cadence} onChange={(event) => updateTask(employeeIndex, taskIndex, { cadence: event.target.value as JdTask["cadence"], scheduleDetail: event.target.value === "DAILY" || event.target.value === "AS_REQUIRED" || event.target.value === "CONFIRM" ? null : task.scheduleDetail })} className="neo-border bg-white px-2 py-2">
                       {["DAILY", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "AS_REQUIRED", "CONFIRM"].map((cadence) => <option key={cadence} value={cadence}>{cadence}</option>)}
                     </select>
                     {task.cadence === "DAILY" || task.cadence === "AS_REQUIRED" || task.cadence === "CONFIRM" ? (

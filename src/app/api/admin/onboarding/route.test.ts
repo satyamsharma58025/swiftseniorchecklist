@@ -7,7 +7,7 @@ const db = vi.hoisted(() => ({ employee: { findMany: vi.fn() } }));
 vi.mock("@/lib/admin-api-auth", () => auth);
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 function request(file: File) {
   const form = new FormData();
@@ -50,5 +50,23 @@ describe("POST /api/admin/onboarding", () => {
     const response = await request(new File([buffer], "formula.xlsx"));
     expect(response.status).toBe(200);
     expect((await response.json()).employees[0].tasks[0].description).toBe("'=1+1");
+  });
+});
+
+describe("GET /api/admin/onboarding", () => {
+  it("returns active employees for manual onboarding", async () => {
+    db.employee.findMany.mockResolvedValue([{ id: "employee-1", name: "Test Employee" }]);
+
+    const response = await GET();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      employees: [{ id: "employee-1", name: "Test Employee" }],
+    });
+    expect(db.employee.findMany).toHaveBeenCalledWith({
+      where: { active: true },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    });
   });
 });

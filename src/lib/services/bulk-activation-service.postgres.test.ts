@@ -97,7 +97,8 @@ postgresIntegration("bulk activation service against real PostgreSQL", () => {
       select: { id: true, taskCode: true },
     });
     const dailyTask = tasks.find((task) => task.taskCode === taskCodes[0])!;
-    const tomorrowKey = dateKey(addDays(dbDate(istDateKey()), 1));
+    const todayKey = istDateKey();
+    const tomorrowKey = dateKey(addDays(dbDate(todayKey), 1));
     const tomorrow = dbDate(tomorrowKey);
     const runId = `run-${suffix}`;
     const oldChecklistCode = `CL-${suffix}-OLD`;
@@ -107,11 +108,10 @@ postgresIntegration("bulk activation service against real PostgreSQL", () => {
 
     try {
       const plan = await loadBulkActivationPlan(prisma, taskCodes);
-      expect(plan.activatable).toHaveLength(1);
+      expect(plan.activatable).toHaveLength(2);
       expect(plan.skipped.map(({ skipReason }) => skipReason).sort()).toEqual([
         "EMPLOYEE_INACTIVE",
         "MANUAL_TASK",
-        "NEEDS_DATE",
       ]);
       expect(await prisma.taskMaster.count({ where: { taskCode: { in: taskCodes }, active: true } })).toBe(0);
       expect(await prisma.taskMasterChange.count({ where: { taskMasterId: { in: tasks.map(({ id }) => id) } } })).toBe(0);
@@ -143,7 +143,7 @@ postgresIntegration("bulk activation service against real PostgreSQL", () => {
       });
 
       const runStartedAt = new Date();
-      expect(await commitBulkActivation(prisma, plan, "test-actor", tomorrowKey, runId, runStartedAt)).toBe(1);
+      expect(await commitBulkActivation(prisma, plan, "test-actor", todayKey, runId, runStartedAt)).toBe(2);
       const committed = await prisma.taskMaster.findUniqueOrThrow({
         where: { id: dailyTask.id },
         select: { active: true, cadence: true, scheduleDetail: true, scheduleEffectiveFrom: true },
@@ -151,18 +151,24 @@ postgresIntegration("bulk activation service against real PostgreSQL", () => {
       expect(committed.active).toBe(true);
       expect(committed.cadence).toBe("DAILY");
       expect(committed.scheduleDetail).toBeNull();
-      expect(committed.scheduleEffectiveFrom && dateKey(committed.scheduleEffectiveFrom)).toBe(tomorrowKey);
+      expect(committed.scheduleEffectiveFrom && dateKey(committed.scheduleEffectiveFrom)).toBe(todayKey);
+      const yearly = await prisma.taskMaster.findUniqueOrThrow({
+        where: { taskCode: taskCodes[2] },
+        select: { active: true, cadence: true, scheduleDetail: true, scheduleEffectiveFrom: true },
+      });
+      expect(yearly).toMatchObject({ active: true, cadence: "DAILY", scheduleDetail: null });
+      expect(yearly.scheduleEffectiveFrom && dateKey(yearly.scheduleEffectiveFrom)).toBe(todayKey);
       expect(await prisma.taskMasterChange.count({
         where: { taskMasterId: dailyTask.id, actorUserId: "test-actor", reason: { startsWith: "Activate all inactive tasks" } },
       })).toBe(1);
 
       const rerunPlan = await loadBulkActivationPlan(prisma, taskCodes);
       expect(rerunPlan.activatable).toHaveLength(0);
-      expect(await commitBulkActivation(prisma, rerunPlan, "test-actor", tomorrowKey, `${runId}-rerun`, new Date())).toBe(0);
+      expect(await commitBulkActivation(prisma, rerunPlan, "test-actor", todayKey, `${runId}-rerun`, new Date())).toBe(0);
 
       const verified = await verifyBulkActivation(prisma, "test-actor", runId);
-      expect(verified.taskCount).toBe(1);
-      expect(verified.auditCount).toBe(1);
+      expect(verified.taskCount).toBe(2);
+      expect(verified.auditCount).toBe(2);
 
       await prisma.dailyChecklistItem.create({
         data: {
@@ -190,8 +196,8 @@ postgresIntegration("bulk activation service against real PostgreSQL", () => {
         },
       });
 
-      expect(await rollbackBulkActivation(prisma, "test-actor", runId, tomorrowKey)).toMatchObject({
-        changed: 1,
+      expect(await rollbackBulkActivation(prisma, "test-actor", runId, todayKey)).toMatchObject({
+        changed: 2,
         removedChecklists: 1,
         removedQueueItems: 1,
       });
@@ -204,6 +210,11 @@ postgresIntegration("bulk activation service against real PostgreSQL", () => {
         select: { active: true, cadence: true, scheduleDetail: true },
       });
       expect(rolledBack).toMatchObject({ active: false, cadence: "DAILY", scheduleDetail: null });
+      const yearlyRolledBack = await prisma.taskMaster.findUniqueOrThrow({
+        where: { taskCode: taskCodes[2] },
+        select: { active: true, cadence: true, scheduleDetail: true },
+      });
+      expect(yearlyRolledBack).toMatchObject({ active: false, cadence: "YEARLY", scheduleDetail: null });
     } finally {
       await prisma.dailyChecklistItem.deleteMany({ where: { checklistCode: { in: [oldChecklistCode, ownChecklistCode] } } });
       await prisma.assignmentQueueItem.deleteMany({ where: { queueCode: { in: [oldQueueCode, ownQueueCode] } } });

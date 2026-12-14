@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 
 import { validateScheduleDetail, type Cadence } from "@/lib/cadence";
-import { addDays, dbDate, istDateKey } from "@/lib/dates";
+import { dbDate, istDateKey } from "@/lib/dates";
 import { applyFrequencyPolicy } from "@/lib/domain/frequency-policy";
 import { taskActiveUpdateData } from "@/lib/task-activation";
 import { logServiceCall } from "@/lib/structured-logging";
@@ -235,7 +235,6 @@ export async function bulkEditTasks(
   }
 
   const todayKey = istDateKey();
-  const tomorrowKey = istDateKey(addDays(istDateKey(), 1));
   const updates = existing.map((task) => {
     if (input.operation === "ACTIVATE") {
       if (task.taskCode.startsWith("MANUAL-")) return { error: "MANUAL_TASK" as const };
@@ -252,7 +251,7 @@ export async function bulkEditTasks(
         cadence: policy.cadence,
         scheduleDetail: policy.scheduleDetail,
         active: true,
-        scheduleEffectiveFrom: dbDate(tomorrowKey),
+        scheduleEffectiveFrom: dbDate(todayKey),
         reason: policy.defaulted
           ? `Bulk task update | default frequency applied: ${policy.cadence}/${policy.scheduleDetail ?? "no-detail"}`
           : "Bulk task update",

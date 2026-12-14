@@ -235,7 +235,7 @@ async function main(): Promise<void> {
       prisma,
       plan,
       actorUserId,
-      tomorrowKey,
+      todayKey,
       activationRunId,
       runStartedAt,
     );

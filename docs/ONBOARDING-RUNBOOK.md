@@ -41,8 +41,9 @@ The audit is SELECT-only and never reads `.env`:
 DIRECT_URL='<provided DIRECT_URL>' npx tsx scripts/sow-audit-inactive.ts
 ```
 
-The activation script defaults to dry-run. It applies the frequency policy,
-skips `MANUAL-` tasks, inactive employees, and yearly tasks without dates, and
+The activation script defaults to dry-run. It sets every eligible inactive
+recurring task to `DAILY` with no schedule detail, activates it from the current
+IST business date, skips `MANUAL-` tasks and tasks for inactive employees, and
 warns when an employee has no valid phone:
 
 ```sh

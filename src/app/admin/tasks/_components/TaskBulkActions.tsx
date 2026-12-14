@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { validateScheduleDetail, type Cadence } from "@/lib/cadence";
+import type { Cadence } from "@/lib/cadence";
 import { applyFrequencyPolicy } from "@/lib/domain/frequency-policy";
 import type { TaskMasterTableTask } from "@/app/admin/tasks/_components/TaskMasterTable";
 
@@ -59,24 +59,14 @@ export function TaskBulkActions({
       setError("MANUAL- tasks and tasks for inactive employees cannot be activated.");
       return;
     }
-    const invalid = selectedTasks.filter((task) =>
-      !validateScheduleDetail(task.cadence, task.scheduleDetail).valid,
-    );
-    if (!invalid.length) {
-      void request("ACTIVATE");
-      return;
-    }
     try {
-      const proposals = invalid.map((task) => {
+      const proposals = selectedTasks.map((task) => {
         const policy = applyFrequencyPolicy({
           employeeName: task.employeeName,
           description: task.taskDescription,
           statedCadence: task.cadence,
           statedScheduleDetail: task.scheduleDetail,
         });
-        if (policy.cadence === "NEEDS_DATE") {
-          throw new Error(`${task.taskCode} requires a date before activation.`);
-        }
         return `${task.taskCode}: ${policy.cadence}/${policy.scheduleDetail ?? "no-detail"}`;
       });
       setPreview(proposals);

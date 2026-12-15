@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PageEmptyState } from "@/components/ui/PageEmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { dbDate, istDateKey } from "@/lib/dates";
+import { buildDashboardMetrics } from "@/lib/dashboard-metrics";
 import { prisma } from "@/lib/prisma";
 import { DashboardEmployeeTable } from "@/app/dashboard/_components/DashboardEmployeeTable";
 import { DashboardAutoRefresh } from "@/app/dashboard/_components/DashboardAutoRefresh";
@@ -54,40 +55,8 @@ export default async function DashboardPage({
     prisma.taskMaster.count({ where: { active: false } }),
   ]);
 
-  const employeeStats = employees.map((employee) => {
-    const employeeRows = items.filter((item) => item.employeeName === employee.name);
-    const total = employeeRows.length;
-    const done = employeeRows.filter((item) => item.status === "DONE").length;
-    const pending = employeeRows.filter((item) => item.status === "PENDING").length;
-    const notDone = employeeRows.filter((item) => item.status === "NOT_DONE").length;
-    const escalated = employeeRows.filter((item) => item.escalated).length;
-    return {
-      id: employee.id,
-      name: employee.name,
-      designation: employee.designation,
-      total,
-      done,
-      pending,
-      notDone,
-      escalated,
-      progress: total === 0 ? 0 : Math.round((done / total) * 100),
-    };
-  }).filter((employee) => employee.total > 0);
-
-  const totals = {
-    total: items.length,
-    done: items.filter((item) => item.status === "DONE").length,
-    pending: items.filter((item) => item.status === "PENDING").length,
-    notDone: items.filter((item) => item.status === "NOT_DONE").length,
-    escalated: items.filter((item) => item.escalated).length,
-  };
-
+  const { employeeStats, totals, escalatedTasks, latestUpdatedAt } = buildDashboardMetrics(employees, items);
   const assignedEmployeesCount = employeeStats.length;
-  const escalatedTasks = items.filter((item) => item.escalated);
-  const latestUpdatedAt = items.reduce(
-    (latest, item) => Math.max(latest, item.updatedAt.getTime()),
-    0,
-  );
 
   return (
     <div className="min-h-screen py-5 text-ink md:py-8">

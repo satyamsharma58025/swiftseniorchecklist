@@ -67,35 +67,34 @@ export async function loadDailyHealthInput(dateUtc: Date): Promise<DailyHealthIn
   ).size;
 
   // Get dispatch counts per slot
-  const dispatchBySlot = await Promise.all(
-    (["MORNING", "EVENING"] as const).map(async (slot) => {
-      const [counts, uniqueEmployees] = await Promise.all([
-        prisma.dispatchLog.groupBy({
-          by: ["status"],
-          where: { date: dateUTC, slot },
-          _count: true,
-        }),
-        prisma.dispatchLog.findMany({
-          where: { date: dateUTC, slot },
-          distinct: ["employeeId"],
-          select: { employeeId: true },
-        }),
-      ]);
-
-      const countMap = Object.fromEntries(counts.map((c) => [c.status, c._count]));
-
-      const baseExpected = uniqueEmployees.length || 0;
-
-      return {
-        slot,
-        expected: Math.max(baseExpected, checklistExpectedRecipients),
-        sent: countMap.SENT || 0,
-        failed: countMap.FAILED || 0,
-        failedPermanent: countMap.FAILED_PERMANENT || 0,
-        skipped: (countMap.SKIPPED_NO_PHONE || 0) + (countMap.SKIPPED_NO_TASKS || 0),
-      };
+  const [dispatchCounts, uniqueEmployees] = await Promise.all([
+    prisma.dispatchLog.groupBy({
+      by: ["slot", "status"],
+      where: { date: dateUTC, slot: { in: ["MORNING", "EVENING"] } },
+      _count: { _all: true },
     }),
-  );
+    prisma.dispatchLog.findMany({
+      where: { date: dateUTC, slot: { in: ["MORNING", "EVENING"] } },
+      distinct: ["slot", "employeeId"],
+      select: { slot: true, employeeId: true },
+    }),
+  ]);
+  const dispatchBySlot = (["MORNING", "EVENING"] as const).map((slot) => {
+    const countMap = Object.fromEntries(
+      dispatchCounts
+        .filter((count) => count.slot === slot)
+        .map((count) => [count.status, count._count._all]),
+    );
+    const baseExpected = uniqueEmployees.filter((employee) => employee.slot === slot).length;
+    return {
+      slot,
+      expected: Math.max(baseExpected, checklistExpectedRecipients),
+      sent: countMap.SENT || 0,
+      failed: countMap.FAILED || 0,
+      failedPermanent: countMap.FAILED_PERMANENT || 0,
+      skipped: (countMap.SKIPPED_NO_PHONE || 0) + (countMap.SKIPPED_NO_TASKS || 0),
+    };
+  });
 
   const dispatch: Record<"MORNING" | "EVENING", DailyHealthInput["dispatch"]["MORNING"]> = {
     MORNING: {

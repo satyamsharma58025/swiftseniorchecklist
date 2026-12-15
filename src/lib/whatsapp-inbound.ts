@@ -11,6 +11,10 @@ export type InboundResult =
   | { ok: true; matched: false }
   | { ok: true; matched: true; itemsUpdated: number };
 
+function isUniqueConstraintError(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && "code" in error && error.code === "P2002");
+}
+
 /**
  * Applies an inbound WhatsApp message (Meta Cloud API payload) to the app:
  * an employee's free-text reply is stored against their open task for today.
@@ -45,9 +49,14 @@ export async function processInboundWhatsAppPayload(
     return { ok: true, duplicate: true };
   }
 
-  await prisma.webhookEvent.create({
-    data: { eventId: message.id, source: "whatsapp", kind: "inbound_message", payload: payload as Prisma.InputJsonValue },
-  });
+  try {
+    await prisma.webhookEvent.create({
+      data: { eventId: message.id, source: "whatsapp", kind: "inbound_message", payload: payload as Prisma.InputJsonValue },
+    });
+  } catch (error) {
+    if (!isUniqueConstraintError(error)) throw error;
+    return { ok: true, duplicate: true };
+  }
 
   // toWhatsAppNumber never throws (the old normalizePhone did, which turned any
   // foreign / short sender number into a 500 and made Meta retry forever).

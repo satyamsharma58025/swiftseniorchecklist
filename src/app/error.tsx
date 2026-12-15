@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useTransition } from "react";
+import { useEffect, useTransition } from "react";
 
 import { PageHeader } from "@/components/ui/PageHeader";
 
-export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    console.error("Page render failed.", error);
+  }, [error]);
 
   return (
     <PageHeader>
@@ -15,6 +19,7 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
         <p className="text-xs font-bold uppercase">Something went wrong</p>
         <h1 id="error-title" className="brand-display mt-2 text-3xl">Page unavailable</h1>
         <p className="mt-3 text-base">Your data is unchanged. Retry the page or return to the operations dashboard.</p>
+        {error.digest ? <p className="mt-2 text-xs font-bold">Error reference: {error.digest}</p> : null}
         <div className="mt-5 flex flex-wrap gap-3">
           <button type="button" onClick={() => startTransition(() => reset())} disabled={isPending} className="neo-press neo-border min-h-11 bg-white px-4 py-2 text-sm font-bold">
             {isPending ? "Retrying..." : "Retry"}

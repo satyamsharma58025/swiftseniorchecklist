@@ -78,6 +78,24 @@ describe("processInboundWhatsAppPayload", () => {
     expect(db.dailyChecklistItem.update).not.toHaveBeenCalled();
   });
 
+  it("treats a concurrent unique-key conflict as a duplicate delivery", async () => {
+    db.webhookEvent.create.mockRejectedValueOnce({ code: "P2002" });
+
+    await expect(processInboundWhatsAppPayload(payload("919876543210"))).resolves.toEqual({
+      ok: true,
+      duplicate: true,
+    });
+    expect(db.employee.findMany).not.toHaveBeenCalled();
+    expect(db.dailyChecklistItem.findMany).not.toHaveBeenCalled();
+  });
+
+  it("rethrows non-unique webhook storage errors", async () => {
+    const error = new Error("database unavailable");
+    db.webhookEvent.create.mockRejectedValueOnce(error);
+
+    await expect(processInboundWhatsAppPayload(payload("919876543210"))).rejects.toBe(error);
+  });
+
   it("ignores payloads without a text message (status callbacks) and can skip storing them", async () => {
     const statusOnly = { entry: [{ changes: [{ value: { statuses: [{ id: "x", status: "delivered" }] } }] }] };
 

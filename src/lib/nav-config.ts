@@ -15,6 +15,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/queue", label: "Queue", group: "Daily work", allowedRoles: ["MANAGER", "SENIOR", "EMPLOYEE"] },
   { href: "/escalations", label: "Escalations", group: "Daily work", allowedRoles: ["MANAGER", "SENIOR", "EMPLOYEE"] },
   { href: "/tracker", label: "Tracker", group: "Daily work", allowedRoles: ["MANAGER", "SENIOR", "EMPLOYEE"] },
+  { href: "/admin", label: "Admin", group: "People", allowedRoles: ["MANAGER", "SENIOR"] },
   { href: "/admin/employees", label: "Employees", group: "People", allowedRoles: ["MANAGER", "SENIOR"] },
   { href: "/admin/tasks", label: "Tasks", group: "Tasks", allowedRoles: ["MANAGER", "SENIOR"] },
   { href: "/admin/onboarding", label: "Onboarding", group: "Onboarding", allowedRoles: ["MANAGER"] },

@@ -50,10 +50,6 @@ export default async function ChecklistDatePage({
   const tomorrow = dateKey(addDays(dbDate(today), 1));
   const mayGenerate = selectedDate >= today && selectedDate <= tomorrow;
   const targetDate = dbDate(selectedDate);
-  if (mayGenerate) {
-    const { ensureDailyQueueAndLock } = await import("@/lib/daily-task-service");
-    await ensureDailyQueueAndLock(targetDate);
-  }
 
   const readRows = () => prisma.dailyChecklistItem.findMany({
     where: { date: targetDate },
@@ -78,7 +74,7 @@ export default async function ChecklistDatePage({
       },
     },
   });
-  const [employees, rows, priorOpenItems] = await Promise.all([
+  const [employees, initialRows, priorOpenItems] = await Promise.all([
     prisma.employee.findMany({
       orderBy: { name: "asc" },
       select: {
@@ -96,6 +92,12 @@ export default async function ChecklistDatePage({
       select: { taskMasterId: true },
     }),
   ]);
+  let rows = initialRows;
+  if (mayGenerate && rows.length === 0) {
+    const { ensureDailyQueueAndLock } = await import("@/lib/daily-task-service");
+    await ensureDailyQueueAndLock(targetDate);
+    rows = await readRows();
+  }
 
   const targetEmployees = employees.length
     ? employees
@@ -117,6 +119,7 @@ export default async function ChecklistDatePage({
   let totalNotDone = 0;
   let seniorRemarksCount = 0;
   let lastFormSubmissionAt = 0;
+  let latestUpdatedAt = 0;
   for (const row of rows) {
     const summary = summaryByEmployeeName.get(row.employeeName) ?? {
       total: 0,
@@ -141,6 +144,7 @@ export default async function ChecklistDatePage({
     if (row.formSubmissionTimestamp) {
       lastFormSubmissionAt = Math.max(lastFormSubmissionAt, row.formSubmissionTimestamp.getTime());
     }
+    latestUpdatedAt = Math.max(latestUpdatedAt, row.updatedAt.getTime());
     summaryByEmployeeName.set(row.employeeName, summary);
   }
   const employeeSummaries = targetEmployees.map((employee) => {
@@ -209,7 +213,11 @@ export default async function ChecklistDatePage({
   return (
     <div className="min-h-screen py-5 text-ink md:py-8">
       <div className="mx-auto max-w-6xl space-y-5">
-        <AutoRefresh intervalSeconds={60} />
+        <AutoRefresh
+          date={selectedDate}
+          latestUpdatedAt={latestUpdatedAt ? new Date(latestUpdatedAt).toISOString() : null}
+          intervalSeconds={60}
+        />
         <PageHeader><BrandHeader /></PageHeader>
 
         <section className="neo-border bg-white p-4 neo-shadow-sm">

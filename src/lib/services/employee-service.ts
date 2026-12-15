@@ -14,7 +14,14 @@ export type EmployeeMutation = {
   active?: boolean;
 };
 
+export type BulkDesignationUpdate = {
+  id: string;
+  designation: string;
+};
+
 type EmployeeDatabase = Pick<PrismaClient, "$transaction" | "employee" | "taskMaster" | "dailyChecklistItem" | "employeeChange">;
+
+class StaleEmployeeError extends Error {}
 
 function normalizePhone(phone: string | null | undefined): string | null {
   const value = String(phone ?? "").trim();
@@ -172,4 +179,54 @@ export async function createEmployee(
     logServiceCall({ service: "employee.create", actorUserId, durationMs: Date.now() - started, outcome: "failed", errorCode: error instanceof Error ? error.message : "UNKNOWN" });
     throw error;
   }
+}
+
+export async function bulkUpdateEmployeeDesignations(
+  database: EmployeeDatabase,
+  actorUserId: string,
+  updates: BulkDesignationUpdate[],
+) {
+  const uniqueIds = [...new Set(updates.map((update) => update.id))];
+  if (!uniqueIds.length) return { error: "NO_UPDATES" as const };
+  if (uniqueIds.length !== updates.length) return { error: "DUPLICATE_EMPLOYEE" as const };
+
+  const existing = await database.employee.findMany({
+    where: { id: { in: uniqueIds } },
+    select: { id: true, designation: true },
+  });
+  if (existing.length !== uniqueIds.length) return { error: "EMPLOYEE_NOT_FOUND" as const };
+
+  const existingById = new Map(existing.map((employee) => [employee.id, employee]));
+  const changed = updates.flatMap((update) => {
+    const before = existingById.get(update.id);
+    if (!before || before.designation === update.designation) return [];
+    return [{ id: update.id, before: before.designation, after: update.designation }];
+  });
+
+  if (!changed.length) return { ok: true as const, updated: 0 };
+
+  try {
+    await database.$transaction(async (tx) => {
+      for (const update of changed) {
+        const result = await tx.employee.updateMany({
+          where: { id: update.id, designation: update.before },
+          data: { designation: update.after },
+        });
+        if (result.count !== 1) throw new StaleEmployeeError();
+        await tx.employeeChange.create({
+          data: {
+            employeeId: update.id,
+            actorUserId,
+            changes: { designation: { from: update.before, to: update.after } } as Prisma.InputJsonValue,
+            reason: "Bulk designation update",
+          },
+        });
+      }
+    });
+  } catch (error) {
+    if (error instanceof StaleEmployeeError) return { error: "STALE_EMPLOYEE" as const };
+    throw error;
+  }
+
+  return { ok: true as const, updated: changed.length };
 }

@@ -56,7 +56,12 @@ export function classifyRoute(pathname: string, method = "GET"): RoutePolicy {
     return { requiresAuth: true, allowedRoles: ["MANAGER", "SENIOR"] };
   }
 
-  if (normalized.startsWith("/admin/") || normalized.startsWith("/api/admin/")) {
+  if (
+    normalized === "/admin" ||
+    normalized.startsWith("/admin/") ||
+    normalized === "/api/admin" ||
+    normalized.startsWith("/api/admin/")
+  ) {
     return { requiresAuth: true, allowedRoles: ["MANAGER", "SENIOR"] };
   }
 

@@ -1,6 +1,7 @@
 import { EmployeeActions } from "@/app/admin/employees/_components/EmployeeActions";
 import { EmployeeCreateButton } from "@/app/admin/employees/_components/EmployeeCreateButton";
 import { EmployeeEditButton } from "@/app/admin/employees/_components/EmployeeEditButton";
+import { DesignationBulkEditor } from "@/app/admin/employees/_components/DesignationBulkEditor";
 import { AdminPageShell } from "@/components/ui/AdminPageShell";
 import { DataTable } from "@/components/ui/DataTable";
 import { PageEmptyState } from "@/components/ui/PageEmptyState";
@@ -20,7 +21,15 @@ export default async function AdminEmployeesPage() {
   });
 
   return (
-    <AdminPageShell eyebrow="Roster" title="Employees" accent="bg-sun-yellow" icon={Users} primaryAction={canWrite ? <EmployeeCreateButton /> : null}>
+    <AdminPageShell eyebrow="Roster" title="Employees" accent="bg-sun-yellow" icon={Users} primaryAction={canWrite ? (
+      <div className="flex flex-wrap gap-2">
+        <DesignationBulkEditor
+          key={employees.map((employee) => `${employee.id}:${employee.designation}`).join("|")}
+          employees={employees.map(({ id, name, designation }) => ({ id, name, designation }))}
+        />
+        <EmployeeCreateButton />
+      </div>
+    ) : null}>
       <DataTable
         columns={[
           { key: "name", label: "Name", sortable: true },

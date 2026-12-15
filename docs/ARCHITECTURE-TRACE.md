@@ -15,7 +15,9 @@ that follow. Current behavior is:
 - DailyChecklistItem is the durable, date-scoped materialized task set shared by
   checklist pages, form refresh, dispatch, form submission, and reminders. A
   database index covers date, status, and last reminder time; no instance-local
-  cache is used.
+  cache is used. Generation batches existing queue/checklist lookups and
+  reserves missing queue codes as a date-scoped range before bounded-concurrent
+  per-task materialization; failed batch lookups fall back to per-task reads.
 - FormBridge posts submissions directly to `/api/integrations/form/submit`.
   Employee-specific form submissions include an employee key and only update
   that employee's rows. Database failures are not acknowledged as duplicates;
@@ -53,7 +55,7 @@ Timezone below describes the value's construction or interpretation, not an asse
 |---|---|---|
 | `src/lib/business-logic.ts`: `getBusinessToday`, `parseBusinessDate`, `dueForReminder` | Business key uses Asia/Kolkata. `parseBusinessDate` uses IST start-of-day and therefore returns the prior UTC calendar date at 18:30Z. Reminder `new Date()` values are instants. | `parseBusinessDate` currently has tests but no runtime callers found. `dueForReminder` no. |
 | `src/lib/cron.ts`: `normalizeCronDate`, runDate `toISOString().slice(0,10)`, `new Date()` | Input is interpreted in Asia/Kolkata; start-of-day is IST midnight. ISO date serialization reports the preceding UTC calendar date. `startedAt`/`finishedAt` use instants. | Yes: `CronRunLog.runDate`; runDate also feeds queue/checklist date queries and writes through callbacks. Timestamps no. |
-| `src/lib/cadence.ts`: `dateKey`, `checklistCode`, `queueCode`, `reserveNextQueueCode`, cadence comparisons | Date objects are interpreted in Asia/Kolkata to produce business keys. `reserveNextQueueCode` separately constructs UTC midnight for string inputs, while Date inputs are cloned. Schedule comparisons use Asia/Kolkata. | Yes: sequence date and downstream `AssignmentQueueItem.date`; generated queue/checklist code embeds `dateKey`. |
+| `src/lib/cadence.ts`: `dateKey`, `checklistCode`, `queueCode`, `reserveNextQueueCode(s)`, cadence comparisons | Date objects are interpreted in Asia/Kolkata to produce business keys. Both queue-code reservation helpers normalize that key to UTC midnight; the plural helper reserves a contiguous range under one date-scoped advisory lock. Schedule comparisons use Asia/Kolkata. | Yes: sequence date and downstream `AssignmentQueueItem.date`; generated queue/checklist code embeds `dateKey`. |
 | `src/lib/daily-task-service.ts`: `toBusinessDateKey`, reassignment comparisons, cadence matching, lock timestamp, notification day window | Stored date values are converted to Asia/Kolkata for task bounds; reassignment `Date` comparisons compare instants against targetDate. Notification window is explicitly IST midnight/end but feeds `attemptedAt`, a timestamp. Lock timestamp is an instant. | Date bounds, pause queries, queue/checklist writes feed `@db.Date`; notification window and lock time do not. |
 | `src/lib/task-master-import.ts`: `parseDateValue` | Reads explicit formats and Excel serials in UTC, returning a `yyyy-MM-dd` key; it does not construct a Date for Prisma itself. | Parsed keys flow to TaskMaster import writers, which currently construct UTC midnight independently. |
 | `src/app/checklist/[date]/page.tsx`, `src/app/api/checklist/[date]/route.ts`, `src/app/api/queue/[date]/route.ts`, `src/app/queue/[date]/page.tsx` | URL key is constructed as UTC midnight with `new Date(key + T00:00Z)`. Checklist page also shifts calendar days in UTC before converting each key through `getBusinessToday`. | Yes: checklist/queue date filters; checklist page passes targetDate into materialization. |
@@ -86,11 +88,11 @@ All explicit model-level unique constraints found in `prisma/schema.prisma` are 
 |---|---|
 | `User.email` | User creation/import paths must maintain unique normalized emails. No User create path appeared in the traced daily flow; investigate any external seed/admin tooling before adding one. |
 | `TaskMaster.taskCode` | `POST /api/admin/tasks`, manual queue POST (`MANUAL-${Date.now()}-...`), task-master importer upsert. Admin duplicate submits can conflict; importer upsert is keyed by the constraint. |
-| `QueueCodeSequence.date` | `reserveNextQueueCode` upserts one sequence per date. Callers use a transaction and advisory lock in the helper, but its date normalization differs for strings vs Date inputs. The uniqueness constraint is relied on if those representations resolve to distinct DB dates. |
-| `AssignmentQueueItem.queueCode` | Queue creators call `reserveNextQueueCode`; a bad/misaligned sequence date or an unhandled transaction failure can reuse a code. No caller-level P2002 recovery found. |
+| `QueueCodeSequence.date` | `reserveNextQueueCode(s)` upserts one sequence per date. Callers use a transaction and advisory lock in the helper; the range helper reserves multiple consecutive values in one transaction. |
+| `AssignmentQueueItem.queueCode` | Daily checklist generation reserves codes in a batch and rereads the task/date row after a P2002; a code collision without that row is rethrown. Other queue writers still require separate review. |
 | `AssignmentQueueItem(taskMasterId, date)` | `ensureAssignmentQueue` uses upsert. `generate-queue`, EOD forwarding and manual queue paths perform check-then-create or separate writes; concurrent calls can race. Nullable taskMasterId can have multiple NULL values in Postgres. |
 | `DailyChecklistItem.checklistCode` | `materializeDailyChecklist`, cron lock-queue and admin lock create codes from `checklistCode(taskCode, date)`. The code suffix is only the last eight normalized task-code characters, so distinct task codes can map to the same suffix/date. Mixed IST-midnight and UTC-midnight date paths can also generate a same-date code for a different stored date row if Postgres stores the former as the preceding date. |
-| `DailyChecklistItem(taskMasterId, date)` | `materializeDailyChecklist` uses upsert. Cron/admin lock paths do check-then-create; simultaneous triggers can race. No P2002 recovery found. |
+| `DailyChecklistItem(taskMasterId, date)` | `materializeDailyChecklist` batch-prefetches existing rows, creates missing rows, and rereads after a P2002. Cron/admin lock paths do check-then-create; simultaneous triggers can race. |
 | `WebhookEvent.eventId` | Form submission creates `form:<responseId>`; inbound WhatsApp creates provider message ids and upserts unparsed events. Form submission catches all create errors as “duplicate”, so database outages are silently misreported as successful duplicates. |
 | `CronRunLog(jobName, runDate)` | `runCronJob` find-then-creates a `running` log; `withCronLock` currently always succeeds without locking. Two simultaneous triggers can both miss the row; one create can P2002 outside the runner try/catch. |
 

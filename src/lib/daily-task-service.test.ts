@@ -209,7 +209,9 @@ describe("ensureDailyQueueAndLock", () => {
 
     db.taskMaster.findMany.mockResolvedValue(tasks);
     const existingItem = { id: "item-existing", taskMasterId: "tm-1", date: runDate, employeeName: "Yogesh Tomar", status: "DONE", seniorRemarks: "done" };
-    db.dailyChecklistItem.findFirst.mockImplementation(async ({ where }) => where.taskMasterId === "tm-1" ? existingItem : null);
+    db.dailyChecklistItem.findMany.mockImplementation(async ({ where }) =>
+      where.date instanceof Date && where.taskMasterId.in.includes("tm-1") ? [existingItem] : [],
+    );
 
     const result = await ensureDailyQueueAndLock(runDate);
 
@@ -223,12 +225,17 @@ describe("ensureDailyQueueAndLock", () => {
     db.taskMaster.findMany.mockResolvedValue([task]);
     let queueItem: Record<string, unknown> | null = null;
     const checklistItem = { id: "existing", taskMasterId: "tm-1", date: runDate, status: "DONE", seniorRemarks: "Already done", employeeName: "Yogesh Tomar" };
-    db.assignmentQueueItem.findUnique.mockImplementation(async () => queueItem);
+    db.assignmentQueueItem.findMany.mockImplementation(async ({ where }) => {
+      if (where.taskMasterId?.in) return queueItem ? [queueItem] : [];
+      return queueItem ? [queueItem] : [];
+    });
     db.assignmentQueueItem.upsert.mockImplementation(async ({ create }) => {
       queueItem = { id: "queue-existing", ...create };
       return queueItem;
     });
-    db.dailyChecklistItem.findFirst.mockResolvedValue(checklistItem);
+    db.dailyChecklistItem.findMany.mockImplementation(async ({ where }) =>
+      where.date instanceof Date && where.taskMasterId.in.includes("tm-1") ? [checklistItem] : [],
+    );
 
     const first = await ensureDailyQueueAndLock(runDate);
     const second = await ensureDailyQueueAndLock(runDate);
@@ -283,6 +290,16 @@ describe("ensureDailyQueueAndLock", () => {
     expect(stored.size).toBe(49);
     expect(result).toMatchObject({ created: 49, existing: 0 });
     expect(result.failed).toEqual([{ taskCode: "TASK-25", error: "injected task failure" }]);
+    expect(db.$transaction).toHaveBeenCalledOnce();
+    expect(db.queueCodeSequence.upsert).toHaveBeenCalledOnce();
+    expect(db.queueCodeSequence.update).toHaveBeenCalledWith({
+      where: { id: "seq-1" },
+      data: { nextValue: 51 },
+    });
+    expect(db.assignmentQueueItem.findMany).toHaveBeenCalledTimes(2);
+    expect(db.dailyChecklistItem.findMany).toHaveBeenCalledTimes(2);
+    expect(db.assignmentQueueItem.findUnique).not.toHaveBeenCalled();
+    expect(db.dailyChecklistItem.findFirst).not.toHaveBeenCalled();
     expect(db.dailyChecklistItem.create.mock.calls.filter(([call]) => call.data.taskMasterId === "tm-25")).toHaveLength(2);
     expect(logError).toHaveBeenCalledTimes(2);
     expect(JSON.parse(String(logError.mock.calls[0][0]))).toMatchObject({
@@ -320,32 +337,72 @@ describe("ensureDailyQueueAndLock", () => {
     const task = baseTask();
     const existingQueue = { id: "queue-raced", taskMasterId: task.id, date: runDate };
     db.taskMaster.findMany.mockResolvedValue([task]);
-    db.assignmentQueueItem.findUnique
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(existingQueue);
+    db.assignmentQueueItem.findUnique.mockResolvedValueOnce(existingQueue);
     db.assignmentQueueItem.upsert.mockRejectedValue({ code: "P2002" });
 
     const result = await ensureDailyQueueAndLock(runDate);
 
-    expect(db.assignmentQueueItem.findUnique).toHaveBeenCalledTimes(2);
+    expect(db.assignmentQueueItem.findUnique).toHaveBeenCalledOnce();
     expect(result).toMatchObject({ created: 1, existing: 0, failed: [] });
   });
 
   it("does not reserve a queue code when the task/date queue item already exists", async () => {
     const task = baseTask();
     db.taskMaster.findMany.mockResolvedValue([task]);
-    db.assignmentQueueItem.findUnique.mockResolvedValue({
+    db.assignmentQueueItem.findMany.mockResolvedValue([{
       id: "queue-existing",
       taskMasterId: task.id,
       date: runDate,
       employeeId: task.employeeId,
-    });
+    }]);
 
     const result = await ensureDailyQueueAndLock(runDate);
 
     expect(result).toMatchObject({ created: 1, failed: [] });
     expect(db.assignmentQueueItem.upsert).not.toHaveBeenCalled();
     expect(db.queueCodeSequence.upsert).not.toHaveBeenCalled();
+    expect(db.assignmentQueueItem.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("falls back to per-task reads when batch lookups fail", async () => {
+    const task = baseTask();
+    db.taskMaster.findMany.mockResolvedValue([task]);
+    db.assignmentQueueItem.findMany
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error("queue batch unavailable"));
+    db.dailyChecklistItem.findMany
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error("checklist batch unavailable"));
+
+    const logError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const result = await ensureDailyQueueAndLock(runDate);
+
+    expect(result).toMatchObject({ created: 1, failed: [] });
+    expect(db.assignmentQueueItem.findUnique).toHaveBeenCalledOnce();
+    expect(db.dailyChecklistItem.findFirst).toHaveBeenCalledOnce();
+    expect(logError.mock.calls.map(([entry]) => JSON.parse(String(entry)).event)).toEqual([
+      "daily_queue_batch_lookup_failed",
+      "daily_checklist_batch_lookup_failed",
+    ]);
+    logError.mockRestore();
+  });
+
+  it("falls back to per-task queue-code reservation if range reservation fails", async () => {
+    const task = baseTask();
+    db.taskMaster.findMany.mockResolvedValue([task]);
+    db.$transaction.mockRejectedValueOnce(new Error("range reservation unavailable"));
+
+    const logError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const result = await ensureDailyQueueAndLock(runDate);
+
+    expect(result).toMatchObject({ created: 1, failed: [] });
+    expect(db.queueCodeSequence.upsert).toHaveBeenCalledOnce();
+    expect(logError).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(logError.mock.calls[0][0]))).toMatchObject({
+      event: "daily_queue_batch_reservation_failed",
+      count: 1,
+    });
+    logError.mockRestore();
   });
 
   it("materializes an included queue row even when its task is not due today", async () => {
@@ -385,6 +442,7 @@ describe("ensureDailyQueueAndLock", () => {
         employeeName: "Yogesh Tomar",
       }),
     });
+    expect(db.queueCodeSequence.upsert).not.toHaveBeenCalled();
     expect(db.assignmentQueueItem.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { taskMasterId: "tm-weekly", date: targetDate, locked: false },
       data: { locked: true, lockedAt: expect.any(Date) },

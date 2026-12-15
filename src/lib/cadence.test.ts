@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { cadenceMatches, checklistCode, colorFor, formatSummaryEntries, reserveNextQueueCode, validateScheduleDetail } from "@/lib/cadence";
+import { cadenceMatches, checklistCode, colorFor, formatSummaryEntries, reserveNextQueueCode, reserveNextQueueCodes, validateScheduleDetail } from "@/lib/cadence";
 import { dbDate } from "@/lib/dates";
 
 describe("colorFor", () => {
@@ -59,6 +59,53 @@ describe("reserveNextQueueCode", () => {
       data: { nextValue: 4 },
     });
     expect(result).toBe("Q-20260918-0003");
+  });
+});
+
+describe("reserveNextQueueCodes", () => {
+  it("reserves a contiguous range under one date lock", async () => {
+    const execute = vi.fn().mockResolvedValue(undefined);
+    const upsert = vi.fn().mockResolvedValue({ id: "seq_1", nextValue: 3 });
+    const update = vi.fn().mockResolvedValue({ id: "seq_1", nextValue: 6 });
+    const tx = {
+      $executeRaw: execute,
+      queueCodeSequence: { upsert, update },
+    } as {
+      $executeRaw: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
+      queueCodeSequence: {
+        upsert: (args: { where: { date: Date }; update: Record<string, unknown>; create: { date: Date; nextValue: number } }) => Promise<{ id: string; nextValue: number }>;
+        update: (args: { where: { id: string }; data: { nextValue: number } }) => Promise<unknown>;
+      };
+    };
+
+    await expect(reserveNextQueueCodes(tx, "2026-09-18", 3)).resolves.toEqual([
+      "Q-20260918-0003",
+      "Q-20260918-0004",
+      "Q-20260918-0005",
+    ]);
+
+    expect(execute).toHaveBeenCalledOnce();
+    expect(upsert).toHaveBeenCalledOnce();
+    expect(update).toHaveBeenCalledWith({ where: { id: "seq_1" }, data: { nextValue: 6 } });
+  });
+
+  it("does not touch the sequence for an empty reservation", async () => {
+    const upsert = vi.fn();
+    const tx = {
+      queueCodeSequence: { upsert, update: vi.fn() },
+    } as Parameters<typeof reserveNextQueueCodes>[0];
+
+    await expect(reserveNextQueueCodes(tx, "2026-09-18", 0)).resolves.toEqual([]);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid reservation counts", async () => {
+    const tx = {
+      queueCodeSequence: { upsert: vi.fn(), update: vi.fn() },
+    } as Parameters<typeof reserveNextQueueCodes>[0];
+
+    await expect(reserveNextQueueCodes(tx, "2026-09-18", -1)).rejects.toThrow("non-negative integer");
+    await expect(reserveNextQueueCodes(tx, "2026-09-18", 1.5)).rejects.toThrow("non-negative integer");
   });
 });
 

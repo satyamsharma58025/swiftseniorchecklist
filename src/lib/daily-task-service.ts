@@ -1,5 +1,5 @@
 import { toWhatsAppNumber } from "@/lib/business-logic";
-import { cadenceMatches, checklistCode, colorFor, reserveNextQueueCode } from "@/lib/cadence";
+import { cadenceMatches, checklistCode, colorFor, reserveNextQueueCode, reserveNextQueueCodes } from "@/lib/cadence";
 import { addDays, dateKey, istDateKey, istDayBounds } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { isBeforeScheduleEffective } from "@/lib/task-schedule";
@@ -56,6 +56,8 @@ type ChecklistCandidate = {
   escalationThreshold: number;
   priority: DueTaskMaster["priority"];
 };
+
+type ExistingChecklistRow = { id: string; taskMasterId: string; employeeName: string };
 
 function toBusinessDateKey(value: Date | string | null | undefined): string | null {
   if (!value) return null;
@@ -301,63 +303,58 @@ export async function getDueTaskMasters(targetDate: Date): Promise<DueTaskSet> {
   return result;
 }
 
-async function ensureAssignmentQueue(targetDate: Date, tasks: DueTaskMaster[]) {
-
-  const created: Array<{ id: string; taskMasterId: string; employeeId: string }> = [];
-
-  for (const task of tasks) {
-    const where = {
-      taskMasterId_date: {
-        taskMasterId: task.id,
-        date: targetDate,
-      },
-    };
+async function ensureAssignmentQueue(
+  targetDate: Date,
+  task: DueTaskMaster,
+  options: { queueCode?: string; knownMissing?: boolean } = {},
+) {
+  const where = {
+    taskMasterId_date: {
+      taskMasterId: task.id,
+      date: targetDate,
+    },
+  };
+  if (!options.knownMissing) {
     const existing = await prisma.assignmentQueueItem.findUnique({ where });
-    if (existing) {
-      created.push({ id: existing.id, taskMasterId: task.id, employeeId: task.assignedEmployee.id });
-      continue;
-    }
-
-    const queueCode = await prisma.$transaction(async (tx) => reserveNextQueueCode(tx, targetDate));
-    let queueItem;
-    try {
-      queueItem = await prisma.assignmentQueueItem.upsert({
-        where,
-        create: {
-          queueCode,
-          date: targetDate,
-          employeeId: task.assignedEmployee.id,
-          taskDescription: task.taskDescription,
-          source: "AUTO",
-          taskMasterId: task.id,
-          includeToday: true,
-          priority: task.priority,
-          locked: false,
-        },
-        update: {
-          employeeId: task.assignedEmployee.id,
-          taskDescription: task.taskDescription,
-          source: "AUTO",
-          includeToday: true,
-          priority: task.priority,
-        },
-      });
-    } catch (error) {
-      if (!isUniqueConstraintError(error)) throw error;
-      queueItem = await prisma.assignmentQueueItem.findUnique({ where });
-      if (!queueItem) throw error;
-    }
-
-    created.push({ id: queueItem.id, taskMasterId: task.id, employeeId: task.assignedEmployee.id });
+    if (existing) return;
   }
 
-  return created;
+  const queueCode = options.queueCode ??
+    await prisma.$transaction(async (tx) => reserveNextQueueCode(tx, targetDate));
+  try {
+    await prisma.assignmentQueueItem.upsert({
+      where,
+      create: {
+        queueCode,
+        date: targetDate,
+        employeeId: task.assignedEmployee.id,
+        taskDescription: task.taskDescription,
+        source: "AUTO",
+        taskMasterId: task.id,
+        includeToday: true,
+        priority: task.priority,
+        locked: false,
+      },
+      update: {
+        employeeId: task.assignedEmployee.id,
+        taskDescription: task.taskDescription,
+        source: "AUTO",
+        includeToday: true,
+        priority: task.priority,
+      },
+    });
+  } catch (error) {
+    if (!isUniqueConstraintError(error)) throw error;
+    const existing = await prisma.assignmentQueueItem.findUnique({ where });
+    if (!existing) throw error;
+  }
 }
 
 async function materializeDailyChecklist(
   targetDate: Date,
   tasks: DueTaskMaster[],
   queueItems: QueueMaterializationItem[] = [],
+  existingItems?: Map<string, ExistingChecklistRow>,
 ) {
   const candidates: ChecklistCandidate[] = [
     ...tasks.map((task) => ({
@@ -390,7 +387,9 @@ async function materializeDailyChecklist(
   for (const candidate of candidates) {
     const checklistCodeValue = checklistCode(candidate.taskCode, targetDate);
     const where = { taskMasterId: candidate.taskMasterId, date: targetDate };
-    let item = await prisma.dailyChecklistItem.findFirst({ where });
+    let item = existingItems
+      ? existingItems.get(candidate.taskMasterId) ?? null
+      : await prisma.dailyChecklistItem.findFirst({ where });
     let wasCreated = false;
 
     if (!item) {
@@ -412,10 +411,20 @@ async function materializeDailyChecklist(
           },
         });
         wasCreated = true;
+        existingItems?.set(candidate.taskMasterId, {
+          id: item.id,
+          taskMasterId: item.taskMasterId,
+          employeeName: item.employeeName,
+        });
       } catch (error) {
         if (!isUniqueConstraintError(error)) throw error;
         item = await prisma.dailyChecklistItem.findFirst({ where });
         if (!item) throw error;
+        existingItems?.set(candidate.taskMasterId, {
+          id: item.id,
+          taskMasterId: item.taskMasterId,
+          employeeName: item.employeeName,
+        });
       }
     }
 
@@ -475,6 +484,75 @@ export async function ensureDailyQueueAndLock(runDate: Date) {
     ...queuedOnly.map((item) => ({ taskCode: item.taskMaster!.taskCode, task: null, queueItem: item as QueueMaterializationItem })),
   ];
 
+  let existingQueueTaskIds = new Set<string>();
+  let queueLookupSucceeded = dueSet.tasks.length === 0;
+  const queueCodesByTaskId = new Map<string, string>();
+  if (dueSet.tasks.length > 0) {
+    try {
+      const existingQueues = await prisma.assignmentQueueItem.findMany({
+        where: { date: runDate, taskMasterId: { in: [...dueTaskIds] } },
+        select: { taskMasterId: true },
+      });
+      existingQueueTaskIds = new Set(
+        existingQueues.flatMap((item) => item.taskMasterId ? [item.taskMasterId] : []),
+      );
+      queueLookupSucceeded = true;
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "daily_queue_batch_lookup_failed",
+        date: dateKey(runDate),
+        error: errorMessage(error),
+      }));
+    }
+
+    if (queueLookupSucceeded) {
+      const missingQueueTasks = dueSet.tasks.filter((task) => !existingQueueTaskIds.has(task.id));
+      if (missingQueueTasks.length > 0) {
+        try {
+          const queueCodes = await prisma.$transaction((tx) =>
+            reserveNextQueueCodes(tx, runDate, missingQueueTasks.length),
+          );
+          missingQueueTasks.forEach((task, index) => {
+            const queueCode = queueCodes[index];
+            if (queueCode) queueCodesByTaskId.set(task.id, queueCode);
+          });
+        } catch (error) {
+          console.error(JSON.stringify({
+            event: "daily_queue_batch_reservation_failed",
+            date: dateKey(runDate),
+            count: missingQueueTasks.length,
+            error: errorMessage(error),
+          }));
+        }
+      }
+    }
+  }
+
+  const checklistTaskIds = [...new Set(
+    candidates
+      .map((candidate) => candidate.task?.id ?? candidate.queueItem?.taskMasterId)
+      .filter((taskMasterId): taskMasterId is string => Boolean(taskMasterId)),
+  )];
+  let existingChecklistItems: Map<string, ExistingChecklistRow> | undefined;
+  if (checklistTaskIds.length > 0) {
+    try {
+      const rows = await prisma.dailyChecklistItem.findMany({
+        where: { date: runDate, taskMasterId: { in: checklistTaskIds } },
+        select: { id: true, taskMasterId: true, employeeName: true },
+      });
+      existingChecklistItems = new Map(rows.map((row) => [row.taskMasterId, row]));
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "daily_checklist_batch_lookup_failed",
+        date: dateKey(runDate),
+        count: checklistTaskIds.length,
+        error: errorMessage(error),
+      }));
+    }
+  } else {
+    existingChecklistItems = new Map();
+  }
+
   let nextCandidate = 0;
   const processCandidates = async () => {
     while (nextCandidate < candidates.length) {
@@ -482,11 +560,17 @@ export async function ensureDailyQueueAndLock(runDate: Date) {
       let completed = false;
       for (let attempt = 1; attempt <= 2; attempt += 1) {
         try {
-          if (candidate.task) await ensureAssignmentQueue(runDate, [candidate.task]);
+          if (candidate.task && !existingQueueTaskIds.has(candidate.task.id)) {
+            await ensureAssignmentQueue(runDate, candidate.task, {
+              knownMissing: queueLookupSucceeded,
+              queueCode: queueCodesByTaskId.get(candidate.task.id),
+            });
+          }
           const [result] = await materializeDailyChecklist(
             runDate,
             candidate.task ? [candidate.task] : [],
             candidate.queueItem ? [candidate.queueItem] : [],
+            existingChecklistItems,
           );
           if (!result) throw new Error("Task materialization returned no checklist row");
 

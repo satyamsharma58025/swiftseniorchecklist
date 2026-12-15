@@ -19,7 +19,7 @@ export function queueCode(date: Date | string, index: number): string {
   return `Q-${key}-${String(index).padStart(4, "0")}`;
 }
 
-export async function reserveNextQueueCode(
+export async function reserveNextQueueCodes(
   tx: {
     $executeRaw?: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
     $queryRaw?: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
@@ -29,7 +29,13 @@ export async function reserveNextQueueCode(
     };
   },
   date: Date | string,
-): Promise<string> {
+  count: number,
+): Promise<string[]> {
+  if (!Number.isSafeInteger(count) || count < 0) {
+    throw new Error(`Queue code reservation count must be a non-negative integer: ${count}`);
+  }
+  if (count === 0) return [];
+
   const normalizedDate = dbDate(dateKey(date));
   const dateKeyValue = dateKey(normalizedDate);
 
@@ -46,12 +52,25 @@ export async function reserveNextQueueCode(
   });
 
   const nextValue = sequence.nextValue;
-  await tx.queueCodeSequence.update({
-    where: { id: sequence.id },
-    data: { nextValue: nextValue + 1 },
-  });
+  await tx.queueCodeSequence.update({ where: { id: sequence.id }, data: { nextValue: nextValue + count } });
 
-  return queueCode(normalizedDate, nextValue);
+  return Array.from({ length: count }, (_, index) => queueCode(normalizedDate, nextValue + index));
+}
+
+export async function reserveNextQueueCode(
+  tx: {
+    $executeRaw?: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
+    $queryRaw?: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
+    queueCodeSequence: {
+      upsert: (args: { where: { date: Date }; update: Record<string, unknown>; create: { date: Date; nextValue: number } }) => Promise<{ id: string; nextValue: number }>;
+      update: (args: { where: { id: string }; data: { nextValue: number } }) => Promise<unknown>;
+    };
+  },
+  date: Date | string,
+): Promise<string> {
+  const [code] = await reserveNextQueueCodes(tx, date, 1);
+  if (!code) throw new Error("Queue code reservation returned no codes");
+  return code;
 }
 
 function parseYearlyScheduleDetail(value: string): Array<{ day: number; month: number }> | null {

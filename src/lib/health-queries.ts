@@ -15,25 +15,51 @@ export async function loadDailyHealthInput(dateUtc: Date): Promise<DailyHealthIn
   const dateStr = istDateKey(dateUtc);
   const dateUTC = dbDate(dateStr);
 
-  // Get generation stats
-  const latestSync = await prisma.cronRunLog.findFirst({
-    where: {
-      jobName: "daily-sync",
-      runDate: dateUTC,
-    },
-    orderBy: { finishedAt: "desc" },
-  });
-
-  const generationCount = await prisma.dailyChecklistItem.count({
-    where: {
-      date: dateUTC,
-    },
-  });
-
-  const checklistEmployeeIds = await prisma.dailyChecklistItem.findMany({
-    where: { date: dateUTC },
-    select: { taskMaster: { select: { employeeId: true } } },
-  });
+  const [
+    latestSync,
+    generationCount,
+    checklistEmployeeIds,
+    cronHistory,
+    latestFormSubmission,
+    submissionsToday,
+    settings,
+  ] = await Promise.all([
+    prisma.cronRunLog.findFirst({
+      where: { jobName: "daily-sync", runDate: dateUTC },
+      orderBy: { finishedAt: "desc" },
+      select: { finishedAt: true, status: true },
+    }),
+    prisma.dailyChecklistItem.count({ where: { date: dateUTC } }),
+    prisma.dailyChecklistItem.findMany({
+      where: { date: dateUTC },
+      select: { taskMaster: { select: { employeeId: true } } },
+    }),
+    prisma.cronRunLog.findMany({
+      where: { runDate: dateUTC },
+      orderBy: { startedAt: "desc" },
+      take: 10,
+      select: {
+        jobName: true,
+        runDate: true,
+        status: true,
+        startedAt: true,
+        finishedAt: true,
+        itemsTouched: true,
+      },
+    }),
+    prisma.dailyChecklistItem.findFirst({
+      where: { date: dateUTC, formSubmissionTimestamp: { not: null } },
+      orderBy: { formSubmissionTimestamp: "desc" },
+      select: { formSubmissionTimestamp: true },
+    }),
+    prisma.dailyChecklistItem.count({
+      where: { date: dateUTC, formSubmissionTimestamp: { not: null } },
+    }),
+    prisma.settings.findUnique({
+      where: { id: 1 },
+      select: { appsScriptHeartbeat: true },
+    }),
+  ]);
   const checklistExpectedRecipients = new Set(
     checklistEmployeeIds
       .map((row) => row.taskMaster?.employeeId)
@@ -43,23 +69,20 @@ export async function loadDailyHealthInput(dateUtc: Date): Promise<DailyHealthIn
   // Get dispatch counts per slot
   const dispatchBySlot = await Promise.all(
     (["MORNING", "EVENING"] as const).map(async (slot) => {
-      const counts = await prisma.dispatchLog.groupBy({
-        by: ["status"],
-        where: {
-          date: dateUTC,
-          slot,
-        },
-        _count: true,
-      });
+      const [counts, uniqueEmployees] = await Promise.all([
+        prisma.dispatchLog.groupBy({
+          by: ["status"],
+          where: { date: dateUTC, slot },
+          _count: true,
+        }),
+        prisma.dispatchLog.findMany({
+          where: { date: dateUTC, slot },
+          distinct: ["employeeId"],
+          select: { employeeId: true },
+        }),
+      ]);
 
       const countMap = Object.fromEntries(counts.map((c) => [c.status, c._count]));
-
-      // Count unique employees for expected
-      const uniqueEmployees = await prisma.dispatchLog.findMany({
-        where: { date: dateUTC, slot },
-        distinct: ["employeeId"],
-        select: { employeeId: true },
-      });
 
       const baseExpected = uniqueEmployees.length || 0;
 
@@ -94,33 +117,6 @@ export async function loadDailyHealthInput(dateUtc: Date): Promise<DailyHealthIn
     dispatch[slot] = counts;
   }
 
-  // Get cron history (last 10 runs of any job on this date)
-  const cronHistory = await prisma.cronRunLog.findMany({
-    where: {
-      runDate: dateUTC,
-    },
-    orderBy: { startedAt: "desc" },
-    take: 10,
-  });
-
-  // Get intake stats (from checklist item form submissions)
-  const latestFormSubmission = await prisma.dailyChecklistItem.findFirst({
-    where: {
-      date: dateUTC,
-      formSubmissionTimestamp: { not: null },
-    },
-    orderBy: { formSubmissionTimestamp: "desc" },
-  });
-
-  const submissionsToday = await prisma.dailyChecklistItem.count({
-    where: {
-      date: dateUTC,
-      formSubmissionTimestamp: { not: null },
-    },
-  });
-
-  // Get Apps Script heartbeat from Settings
-  const settings = await prisma.settings.findUnique({ where: { id: 1 } });
   const heartbeatJson = settings?.appsScriptHeartbeat as AppsScriptHeartbeatJSON | null;
 
   // Get dispatch enabled state (from env)

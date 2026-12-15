@@ -5,6 +5,7 @@ import { FormEvent, Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { PageHeader } from "@/components/ui/PageHeader";
+import { ForgotPasswordForm } from "@/app/login/_components/ForgotPasswordForm";
 
 function LoginForm() {
   const router = useRouter();
@@ -59,11 +60,11 @@ function LoginForm() {
         <form onSubmit={onSubmit} className="space-y-5">
           <div>
             <label htmlFor="email" className="mb-2 block text-[10px] font-black uppercase tracking-[0.2em] text-ink/75">
-              Email
+              User id or email
             </label>
             <input
               id="email"
-              type="email"
+              type="text"
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
@@ -113,6 +114,7 @@ function LoginForm() {
             {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
+        <ForgotPasswordForm />
       </div>
     </div>
     </PageHeader>

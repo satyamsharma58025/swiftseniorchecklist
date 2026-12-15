@@ -50,6 +50,8 @@ export const config = {
     "/manager",
     "/manager/:path*",
     "/employees/:path*",
+    "/account",
+    "/account/:path*",
     "/admin/:path*",
     "/api/:path*",
   ],

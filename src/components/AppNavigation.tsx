@@ -227,6 +227,9 @@ export function AppNavigation({
                   {openMenu === "user" ? (
                     <div id="desktop-user-panel" ref={userPanelRef} className="neo-border neo-shadow-sm absolute right-0 top-full z-50 mt-2 min-w-48 bg-white p-2">
                       <p className="border-b-[3px] border-ink px-3 py-2 text-sm font-bold">{userLabel}</p>
+                      <Link href="/account" onClick={() => setOpenMenu(null)} className="neo-press mt-2 min-h-11 w-full border-[3px] border-ink bg-cyber-cyan px-3 py-2 text-left text-sm font-bold text-ink">
+                        Account settings
+                      </Link>
                       <SignOutButton onComplete={() => setOpenMenu(null)} className="neo-press mt-2 min-h-11 w-full border-[3px] border-ink bg-hot-pink px-3 text-left text-sm font-bold text-ink" />
                     </div>
                   ) : null}
@@ -311,6 +314,9 @@ export function AppNavigation({
             ) : null}
             <div className="mt-3 border-t-[3px] border-ink pt-3">
               <p className="mb-2 text-sm font-bold">{userLabel}</p>
+              <Link href="/account" onClick={() => setOpenMenu(null)} className="neo-press neo-border min-h-11 w-full bg-cyber-cyan px-3 py-2 text-left text-sm font-bold text-ink">
+                Account settings
+              </Link>
               <SignOutButton onComplete={() => setOpenMenu(null)} className="neo-press neo-border min-h-11 w-full bg-hot-pink px-3 text-left text-sm font-bold text-ink" />
             </div>
           </section>

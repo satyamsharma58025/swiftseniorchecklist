@@ -34,3 +34,50 @@ export const createUserSchema = z.object({
 });
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
+
+export const updateUserSchema = z.object({
+  name: z.string().trim().min(2, "Name is required").max(80),
+  loginId: z
+    .string()
+    .trim()
+    .min(3, "User id must be at least 3 characters")
+    .max(120)
+    .regex(loginIdPattern, "Use letters, numbers, dot, dash or underscore (or a full email)"),
+  role: z.enum(["MANAGER", "SENIOR", "EMPLOYEE"]),
+  phone: z.string().trim().max(20).optional().or(z.literal("")),
+  password: z
+    .union([
+      z.literal(""),
+      z.string()
+        .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+        .max(72, "Password must be 72 characters or fewer"),
+    ])
+    .optional(),
+});
+
+export const updateOwnProfileSchema = z.object({
+  name: z.string().trim().min(2, "Name is required").max(80),
+  loginId: z
+    .string()
+    .trim()
+    .min(3, "User id must be at least 3 characters")
+    .max(120)
+    .regex(loginIdPattern, "Use letters, numbers, dot, dash or underscore (or a full email)"),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: z
+    .string()
+    .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+    .max(72, "Password must be 72 characters or fewer"),
+});
+
+export const forgotPasswordSchema = z.object({
+  loginId: z
+    .string()
+    .trim()
+    .min(3, "User id must be at least 3 characters")
+    .max(120)
+    .regex(loginIdPattern, "Use letters, numbers, dot, dash or underscore (or a full email)"),
+});

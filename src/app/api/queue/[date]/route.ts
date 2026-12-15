@@ -5,6 +5,7 @@ import { normalizePhone } from "@/lib/business-logic";
 import { dbDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { reserveNextQueueCode } from "@/lib/cadence";
+import { isChecklistCodeSuffixAvailable } from "@/lib/task-codes";
 
 export async function GET(
   _request: Request,
@@ -62,17 +63,24 @@ export async function POST(
 
   const targetDate = dbDate(date);
   const nextQueueCode = await prisma.$transaction(async (tx) => reserveNextQueueCode(tx, targetDate));
-  const taskMaster = await prisma.taskMaster.create({
-    data: {
-      taskCode: `MANUAL-${Date.now()}-${randomUUID().slice(0, 8)}`,
-      employeeId,
-      taskDescription,
-      cadence: "DAILY",
-      active: false,
-      startDate: targetDate,
-      endDate: targetDate,
-      priority: priority as "HIGH" | "MEDIUM" | "LOW",
-    },
+  const taskMaster = await prisma.$transaction(async (tx) => {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const taskCode = `MANUAL-${Date.now()}-${randomUUID().slice(0, 8)}`;
+      if (!(await isChecklistCodeSuffixAvailable(tx, taskCode))) continue;
+      return tx.taskMaster.create({
+        data: {
+          taskCode,
+          employeeId,
+          taskDescription,
+          cadence: "DAILY",
+          active: false,
+          startDate: targetDate,
+          endDate: targetDate,
+          priority: priority as "HIGH" | "MEDIUM" | "LOW",
+        },
+      });
+    }
+    throw new Error("Unable to allocate a unique manual task code.");
   });
 
   const item = await prisma.assignmentQueueItem.create({

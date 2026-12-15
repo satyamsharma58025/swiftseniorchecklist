@@ -115,6 +115,10 @@ describe("checklistCode", () => {
     expect(checklistCode("ABC-123", "2026-09-18")).toBe("CL-20260918-ABC123");
     expect(checklistCode("XYZ-123", "2026-09-18")).toBe("CL-20260918-XYZ123");
   });
+
+  it("uses a stable fallback suffix when a task code has no alphanumeric characters", () => {
+    expect(checklistCode("!!!", "2026-09-18")).toBe("CL-20260918-00000000");
+  });
 });
 
 describe("daily cadence", () => {

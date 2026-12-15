@@ -1,23 +1,29 @@
-import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { GET as getHistory } from "./history/route";
-import { dbDate, dateKey } from "@/lib/dates";
+import { addDays, dbDate, dateKey, istDateKey } from "@/lib/dates";
 
-// Test for /api/health/history endpoint logic
-describe("health history endpoint", () => {
+const databaseUrl = process.env.DATABASE_URL ?? "";
+const databaseHost = databaseUrl
+  .slice(databaseUrl.lastIndexOf("@") + 1)
+  .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
+  .split(/[/:?]/)[0];
+const usesLocalDatabase = ["localhost", "127.0.0.1", "postgres"].includes(databaseHost);
+const historySuite = describe.skipIf(!usesLocalDatabase);
+const testRunName = `history-test-${randomUUID()}`;
+const testEmployeePrefix = `${testRunName}-employee-`;
+
+historySuite("health history endpoint", () => {
   beforeAll(async () => {
-    // Create test data
-    const baseDate = dbDate("2026-10-01");
+    const baseDate = dbDate(istDateKey());
 
-    // Create cron runs for 3 days
     for (let i = 0; i < 3; i++) {
-      const runDate = new Date(baseDate);
-      runDate.setUTCDate(runDate.getUTCDate() + i);
       await prisma.cronRunLog.create({
         data: {
-          jobName: "daily-sync",
-          runDate,
+          jobName: testRunName,
+          runDate: addDays(baseDate, i),
           status: i === 0 ? "success" : "partial",
           startedAt: new Date(),
           finishedAt: new Date(),
@@ -27,19 +33,16 @@ describe("health history endpoint", () => {
       });
     }
 
-    // Create dispatch logs for 3 days, 2 slots each
     for (let dayOffset = 0; dayOffset < 3; dayOffset++) {
-      const date = new Date(baseDate);
-      date.setUTCDate(date.getUTCDate() + dayOffset);
+      const date = addDays(baseDate, dayOffset);
 
       for (const slot of ["MORNING", "EVENING"] as const) {
-        // Create 5 recipients per slot
         for (let j = 0; j < 5; j++) {
           await prisma.dispatchLog.create({
             data: {
               date,
               slot,
-              employeeId: `emp-${j}`,
+              employeeId: `${testEmployeePrefix}${j}`,
               phone: `9198765432${j}0`,
               status: j === 0 ? "SENT" : j === 1 ? "FAILED" : j === 2 ? "FAILED_PERMANENT" : "SKIPPED_NO_PHONE",
               attempts: j <= 1 ? 1 : 0,
@@ -53,29 +56,29 @@ describe("health history endpoint", () => {
   });
 
   afterAll(async () => {
-    // Clean up test data
-    const baseDate = dbDate("2026-10-01");
-    const endDate = new Date(baseDate);
-    endDate.setUTCDate(endDate.getUTCDate() + 3);
+    const baseDate = dbDate(istDateKey());
+    const endDate = addDays(baseDate, 3);
 
     await prisma.dispatchLog.deleteMany({
       where: {
+        employeeId: { startsWith: testEmployeePrefix },
         date: { gte: baseDate, lte: endDate },
       },
     });
 
     await prisma.cronRunLog.deleteMany({
       where: {
+        jobName: testRunName,
         runDate: { gte: baseDate, lte: endDate },
       },
     });
   });
 
   it("should load generation counts from cron runs", async () => {
-    const baseDate = dbDate("2026-10-01");
+    const baseDate = dbDate(istDateKey());
     const cronRuns = await prisma.cronRunLog.findMany({
       where: {
-        jobName: "daily-sync",
+        jobName: testRunName,
         runDate: { gte: baseDate },
       },
       orderBy: { runDate: "asc" },
@@ -89,10 +92,11 @@ describe("health history endpoint", () => {
   });
 
   it("should count dispatch statuses per slot", async () => {
-    const baseDate = dbDate("2026-10-01");
+    const baseDate = dbDate(istDateKey());
     const dispatchLogs = await prisma.dispatchLog.findMany({
       where: {
         date: baseDate,
+        employeeId: { startsWith: testEmployeePrefix },
       },
     });
 
@@ -112,12 +116,12 @@ describe("health history endpoint", () => {
   });
 
   it("should build correct history entries from database", async () => {
-    const baseDate = dbDate("2026-10-01");
+    const baseDate = dbDate(istDateKey());
 
     // Simulate endpoint logic
     const cronRuns = await prisma.cronRunLog.findMany({
       where: {
-        jobName: "daily-sync",
+        jobName: testRunName,
         runDate: { gte: baseDate },
       },
     });
@@ -125,6 +129,7 @@ describe("health history endpoint", () => {
     const dispatchLogs = await prisma.dispatchLog.findMany({
       where: {
         date: { gte: baseDate },
+        employeeId: { startsWith: testEmployeePrefix },
       },
     });
 

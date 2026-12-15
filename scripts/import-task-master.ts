@@ -4,6 +4,7 @@ import * as XLSX from "xlsx";
 
 import { dbDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import { isChecklistCodeSuffixAvailable } from "@/lib/task-codes";
 import { normalizeTaskMasterRow, findHeaderKey } from "@/lib/task-master-import";
 
 async function main() {
@@ -111,31 +112,36 @@ async function main() {
       throw new Error(`No active employee found for "${row.data.employeeName}" while importing task ${row.data.taskCode}`);
     }
 
-    await prisma.taskMaster.upsert({
-      where: { taskCode: row.data.taskCode },
-      update: {
-        employeeId: employee.id,
-        taskDescription: row.data.taskDescription,
-        cadence: row.data.cadence,
-        scheduleDetail: row.data.scheduleDetail,
-        active: row.data.active,
-        startDate: row.data.startDate ? dbDate(row.data.startDate) : null,
-        endDate: row.data.endDate ? dbDate(row.data.endDate) : null,
-        escalationThreshold: row.data.escalationThreshold,
-        priority: "MEDIUM",
-      },
-      create: {
-        taskCode: row.data.taskCode,
-        employeeId: employee.id,
-        taskDescription: row.data.taskDescription,
-        cadence: row.data.cadence,
-        scheduleDetail: row.data.scheduleDetail,
-        active: row.data.active,
-        startDate: row.data.startDate ? dbDate(row.data.startDate) : null,
-        endDate: row.data.endDate ? dbDate(row.data.endDate) : null,
-        escalationThreshold: row.data.escalationThreshold,
-        priority: "MEDIUM",
-      },
+    await prisma.$transaction(async (tx) => {
+      if (!(await isChecklistCodeSuffixAvailable(tx, row.data.taskCode, row.data.taskCode))) {
+        throw new Error(`Task ID "${row.data.taskCode}" conflicts with an existing checklist code suffix.`);
+      }
+      await tx.taskMaster.upsert({
+        where: { taskCode: row.data.taskCode },
+        update: {
+          employeeId: employee.id,
+          taskDescription: row.data.taskDescription,
+          cadence: row.data.cadence,
+          scheduleDetail: row.data.scheduleDetail,
+          active: row.data.active,
+          startDate: row.data.startDate ? dbDate(row.data.startDate) : null,
+          endDate: row.data.endDate ? dbDate(row.data.endDate) : null,
+          escalationThreshold: row.data.escalationThreshold,
+          priority: "MEDIUM",
+        },
+        create: {
+          taskCode: row.data.taskCode,
+          employeeId: employee.id,
+          taskDescription: row.data.taskDescription,
+          cadence: row.data.cadence,
+          scheduleDetail: row.data.scheduleDetail,
+          active: row.data.active,
+          startDate: row.data.startDate ? dbDate(row.data.startDate) : null,
+          endDate: row.data.endDate ? dbDate(row.data.endDate) : null,
+          escalationThreshold: row.data.escalationThreshold,
+          priority: "MEDIUM",
+        },
+      });
     });
   }
 

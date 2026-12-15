@@ -3,8 +3,10 @@ import { addDays, dbDate, istDateKey } from "@/lib/dates";
 
 const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
+  $queryRaw: vi.fn(),
   employee: { findUnique: vi.fn() },
-  taskMaster: { findUnique: vi.fn(), create: vi.fn() },
+  taskCodeSequence: { upsert: vi.fn() },
+  taskMaster: { create: vi.fn() },
   taskMasterChange: { create: vi.fn() },
   dailyChecklistItem: { findFirst: vi.fn() },
   assignmentQueueItem: { findFirst: vi.fn() },
@@ -22,7 +24,6 @@ vi.mock("next-auth/next", () => ({ getServerSession: session.getServerSession })
 import { POST } from "./route";
 
 const taskBody = {
-  taskCode: "NEW-DAILY-01",
   employeeId: "employee-1",
   taskDescription: "Complete the daily operations review",
   cadence: "DAILY",
@@ -43,8 +44,9 @@ beforeEach(() => {
   auth.managerAuthorizationError.mockResolvedValue(null);
   session.getServerSession.mockResolvedValue({ user: { id: "manager-1" } });
   db.$transaction.mockImplementation(async (fn: (tx: typeof db) => Promise<unknown>) => fn(db));
+  db.$queryRaw.mockResolvedValue([]);
   db.employee.findUnique.mockResolvedValue({ id: "employee-1", active: true });
-  db.taskMaster.findUnique.mockResolvedValue(null);
+  db.taskCodeSequence.upsert.mockResolvedValue({ id: 1, nextValue: 1 });
   db.taskMaster.create.mockImplementation(async ({ data }) => ({
     id: "task-master-1",
     ...data,
@@ -75,8 +77,9 @@ describe("POST /api/admin/tasks", () => {
     const today = istDateKey();
 
     expect(response.status).toBe(201);
+    expect(payload.taskCode).toBe("TSK-000001");
     expect(db.taskMaster.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ startDate: dbDate(today), active: true }),
+      data: expect.objectContaining({ taskCode: "TSK-000001", startDate: dbDate(today), active: true }),
     }));
     expect(dailyTaskService.ensureDailyQueueAndLock).toHaveBeenCalledWith(dbDate(today));
     expect(payload).toMatchObject({

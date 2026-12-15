@@ -147,6 +147,12 @@ model QueueCodeSequence {
   organization   Organization? @relation(fields: [organizationId], references: [id])
 }
 
+model TaskCodeSequence {
+  id        Int      @id @default(1)
+  nextValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
 model AssignmentQueueItem {
   id              String        @id @default(cuid())
   queueCode       String        @unique

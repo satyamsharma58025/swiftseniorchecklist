@@ -7,11 +7,14 @@ export type Cadence = "DAILY" | "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
 export type ChecklistStatus = "PENDING" | "DONE" | "NOT_DONE";
 export type ColorStatus = "YELLOW" | "GREEN" | "RED" | "ORANGE" | "GREY";
 
+export function checklistCodeSuffix(taskCode: string): string {
+  const normalized = String(taskCode).replace(/[^a-zA-Z0-9]/g, "");
+  return normalized.length > 8 ? normalized.slice(-8) : normalized || "00000000";
+}
+
 export function checklistCode(taskCode: string, date: Date | string): string {
   const key = dateKey(date).replace(/-/g, "");
-  const normalized = String(taskCode).replace(/[^a-zA-Z0-9]/g, "");
-  const suffix = normalized.length > 8 ? normalized.slice(-8) : normalized || "00000000";
-  return `CL-${key}-${suffix}`;
+  return `CL-${key}-${checklistCodeSuffix(taskCode)}`;
 }
 
 export function queueCode(date: Date | string, index: number): string {

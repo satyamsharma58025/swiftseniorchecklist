@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import type { Cadence } from "@/lib/cadence";
 import { applyFrequencyPolicy } from "@/lib/domain/frequency-policy";
-import type { TaskMasterTableTask } from "@/app/admin/tasks/_components/TaskMasterTable";
+import type { TaskManagementTask } from "@/app/admin/tasks/_components/employee-task-groups";
 
 type Operation = "ACTIVATE" | "DEACTIVATE" | "CHANGE_SCHEDULE";
 
@@ -15,7 +15,7 @@ export function TaskBulkActions({
   tasks,
 }: {
   selectedIds: readonly string[];
-  tasks: TaskMasterTableTask[];
+  tasks: TaskManagementTask[];
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Operation | "ACTIVATE_PREVIEW" | null>(null);

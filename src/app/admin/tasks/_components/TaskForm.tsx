@@ -3,12 +3,17 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { Drawer } from "@/components/ui/Drawer";
 import { type Cadence, validateScheduleDetail } from "@/lib/cadence";
 
-export function TaskForm({ employees }: { employees: Array<{ id: string; name: string }> }) {
+export function TaskForm({
+  employee,
+  onCancel,
+}: {
+  employee: { id: string; name: string };
+  onCancel: () => void;
+}) {
   const router = useRouter();
-  const [taskCode, setTaskCode] = useState("");
-  const [employeeId, setEmployeeId] = useState(employees[0]?.id ?? "");
   const [taskDescription, setTaskDescription] = useState("");
   const [cadence, setCadence] = useState("WEEKLY");
   const [scheduleDetail, setScheduleDetail] = useState("Monday");
@@ -48,8 +53,7 @@ export function TaskForm({ employees }: { employees: Array<{ id: string; name: s
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          taskCode,
-          employeeId,
+          employeeId: employee.id,
           taskDescription,
           cadence,
           scheduleDetail,
@@ -68,8 +72,7 @@ export function TaskForm({ employees }: { employees: Array<{ id: string; name: s
         : payload.sync?.status === "PENDING"
           ? " The task was saved, but today's checklist sync is pending; scheduled automation will retry."
           : "";
-      setSuccess(`Task created successfully.${startsOn}${syncMessage}`);
-      setTaskCode("");
+      setSuccess(`${payload.taskCode} created for ${employee.name}.${startsOn}${syncMessage}`);
       setTaskDescription("");
       setScheduleDetail(cadence === "WEEKLY" ? "Monday" : cadence === "YEARLY" ? "15-Aug" : "1");
       router.refresh();
@@ -81,33 +84,11 @@ export function TaskForm({ employees }: { employees: Array<{ id: string; name: s
   }
 
   return (
+    <Drawer open title={`Add task for ${employee.name}`} onClose={onCancel}>
     <form id="task-form" onSubmit={handleSubmit} aria-describedby={error ? "task-form-error" : undefined} className="grid gap-4 border-[3px] border-ink bg-white p-5 neo-shadow-md md:grid-cols-2 md:p-6">
-      <div className="space-y-2">
-        <label htmlFor="taskCode" className="text-[10px] font-black uppercase tracking-[0.2em] text-ink/75">Task code</label>
-        <input
-          id="taskCode"
-          value={taskCode}
-          onChange={(event) => setTaskCode(event.target.value)}
-          placeholder="T-Y-002"
-          className="neo-border w-full bg-paper px-3 py-2.5 text-sm text-ink outline-none focus:shadow-[4px_4px_0_0_var(--ink)]"
-          required
-        />
-      </div>
-
-      <div className="space-y-2">
-        <label htmlFor="employeeId" className="text-[10px] font-black uppercase tracking-[0.2em] text-ink/75">Employee</label>
-        <select
-          id="employeeId"
-          value={employeeId}
-          onChange={(event) => setEmployeeId(event.target.value)}
-          className="neo-border w-full bg-paper px-3 py-2.5 text-sm text-ink outline-none focus:shadow-[4px_4px_0_0_var(--ink)]"
-        >
-          {employees.map((employee) => (
-            <option key={employee.id} value={employee.id}>
-              {employee.name}
-            </option>
-          ))}
-        </select>
+      <div className="neo-border bg-paper p-3 text-sm md:col-span-2">
+        <p className="font-black">{employee.name}</p>
+        <p className="mt-1 text-xs text-ink/70">A unique task ID will be generated automatically when you save.</p>
       </div>
 
       <div className="space-y-2 md:col-span-2">
@@ -180,5 +161,6 @@ export function TaskForm({ employees }: { employees: Array<{ id: string; name: s
       {error ? <div id="task-form-error" role="alert" aria-live="assertive" className="md:col-span-2 border-[3px] border-ink bg-hot-pink px-3 py-2 text-sm font-semibold text-ink">{error}</div> : null}
       {success ? <div role="status" aria-live="polite" className="md:col-span-2 border-[3px] border-ink bg-brand-green px-3 py-2 text-sm font-semibold text-ink">{success}</div> : null}
     </form>
+    </Drawer>
   );
 }

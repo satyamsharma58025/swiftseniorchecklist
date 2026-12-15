@@ -5,6 +5,7 @@ import type { JdEmployee } from "@/lib/domain/jd-parser";
 import { normalizeIndianPhone } from "@/lib/domain/phone";
 import { dbDate } from "@/lib/dates";
 import { rollbackRowsToRemove } from "@/lib/sow-activation-batch";
+import { isChecklistCodeSuffixAvailable } from "@/lib/task-codes";
 import { logServiceCall } from "@/lib/structured-logging";
 
 type OnboardingDatabase = Pick<
@@ -107,7 +108,12 @@ export async function runOnboarding(
           where: { taskCode: { startsWith: taskCodePrefix(entry.sourceName) } },
           select: { taskCode: true },
         });
-        const code = nextTaskCode(existingCodes.map((row) => row.taskCode), entry.sourceName);
+        const codes = existingCodes.map((row) => row.taskCode);
+        let code = nextTaskCode(codes, entry.sourceName);
+        while (!(await isChecklistCodeSuffixAvailable(tx, code))) {
+          codes.push(code);
+          code = nextTaskCode(codes, entry.sourceName);
+        }
         const collision = await tx.taskMaster.findUnique({ where: { taskCode: code }, select: { employeeId: true } });
         if (collision && collision.employeeId !== employee.id) {
           throw new Error(`Task code collision: ${code}`);

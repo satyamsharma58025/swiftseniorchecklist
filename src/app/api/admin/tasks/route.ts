@@ -10,7 +10,6 @@ import { authOptions } from "@/auth";
 import { createTask } from "@/lib/services/task-admin-service";
 
 const taskSchema = z.object({
-  taskCode: z.string().trim().min(1).max(100),
   employeeId: z.string().trim().min(1),
   taskDescription: z.string().trim().min(1).max(2000),
   cadence: z.enum(["DAILY", "WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY"]),
@@ -27,7 +26,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "INVALID_BODY", message: parsed.error.issues[0]?.message ?? "Invalid task details." }, { status: 400 });
   }
 
-  const { taskCode, employeeId, taskDescription, cadence, scheduleDetail, priority } = parsed.data;
+  const { employeeId, taskDescription, cadence, scheduleDetail, priority } = parsed.data;
   const validation = validateScheduleDetail(cadence, scheduleDetail || null);
   if (!validation.valid) {
     return NextResponse.json({ error: validation.message }, { status: 400 });
@@ -41,7 +40,6 @@ export async function POST(request: Request) {
 
   try {
     const created = await createTask(prisma, session.user.id, {
-      taskCode,
       employeeId,
       taskDescription,
       cadence,
@@ -92,7 +90,7 @@ export async function POST(request: Request) {
     }, { status: 201 });
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
-      return NextResponse.json({ error: "TASK_CODE_EXISTS" }, { status: 409 });
+      return NextResponse.json({ error: "TASK_CODE_GENERATION_CONFLICT" }, { status: 409 });
     }
     throw error;
   }

@@ -4,6 +4,7 @@ import { validateScheduleDetail, type Cadence } from "@/lib/cadence";
 import { dbDate, istDateKey } from "@/lib/dates";
 import { applyFrequencyPolicy } from "@/lib/domain/frequency-policy";
 import { taskActiveUpdateData } from "@/lib/task-activation";
+import { reserveGeneratedTaskCode } from "@/lib/task-codes";
 import { logServiceCall } from "@/lib/structured-logging";
 import {
   diffTask,
@@ -16,6 +17,7 @@ import {
 type TaskDatabase = Pick<
   PrismaClient,
   "$transaction" | "taskMaster" | "taskMasterChange" | "dailyChecklistItem" | "employee" | "assignmentQueueItem"
+  | "taskCodeSequence"
 >;
 
 class StaleTaskError extends Error {}
@@ -32,7 +34,6 @@ export async function createTask(
   database: TaskDatabase,
   actorUserId: string,
   input: {
-    taskCode: string;
     employeeId: string;
     taskDescription: string;
     cadence: "DAILY" | "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
@@ -43,9 +44,6 @@ export async function createTask(
   const employee = await database.employee.findUnique({ where: { id: input.employeeId }, select: { id: true, active: true } });
   if (!employee) return { error: "EMPLOYEE_NOT_FOUND" as const };
   if (!employee.active) return { error: "EMPLOYEE_INACTIVE" as const };
-  if (await database.taskMaster.findUnique({ where: { taskCode: input.taskCode }, select: { id: true } })) {
-    return { error: "TASK_CODE_EXISTS" as const };
-  }
 
   const today = dbDate(istDateKey());
   const [latestChecklist, latestQueue] = await Promise.all([
@@ -56,9 +54,10 @@ export async function createTask(
   const startsOn = latest ? new Date(latest.getTime() + 24 * 60 * 60 * 1000) : today;
 
   const task = await database.$transaction(async (tx) => {
+    const taskCode = await reserveGeneratedTaskCode(tx);
     const created = await tx.taskMaster.create({
       data: {
-        taskCode: input.taskCode,
+        taskCode,
         employeeId: input.employeeId,
         taskDescription: input.taskDescription,
         cadence: input.cadence,

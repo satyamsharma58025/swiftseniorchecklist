@@ -4,6 +4,7 @@ import * as XLSX from "xlsx";
 
 import { dbDate, istDateKey } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import { isChecklistCodeSuffixAvailable } from "@/lib/task-codes";
 import {
   possibleEmployeeNameConflict,
   parseRevisedScopeWorkbook,
@@ -262,6 +263,9 @@ async function main() {
         throw new Error(`No employee record resolved for "${task.employeeName}".`);
       }
 
+      if (!(await isChecklistCodeSuffixAvailable(transaction, task.taskCode, task.taskCode))) {
+        throw new Error(`Task ID "${task.taskCode}" conflicts with an existing checklist code suffix.`);
+      }
       await transaction.taskMaster.upsert({
         where: { taskCode: task.taskCode },
         update: {

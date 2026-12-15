@@ -73,7 +73,14 @@ export function TaskMasterTable({
               {!task.employeeActive ? "Employee archived" : task.active ? "Active" : "Inactive"}
             </span>,
             reason,
-            canWrite ? <DeleteTaskButton key="actions" taskId={task.id} taskCode={task.taskCode} /> : null,
+            canWrite ? (
+              <DeleteTaskButton
+                key="actions"
+                taskId={task.id}
+                taskCode={task.taskCode}
+                taskDescription={task.taskDescription}
+              />
+            ) : null,
           ],
         };
       })}

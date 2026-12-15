@@ -16,7 +16,11 @@ type DeletePreview = {
   notificationLogs: number;
 };
 
-export function DeleteTaskButton({ taskId, taskCode }: { taskId: string; taskCode: string }) {
+export function DeleteTaskButton({ taskId, taskCode, taskDescription }: {
+  taskId: string;
+  taskCode: string;
+  taskDescription: string;
+}) {
   const router = useRouter();
   const [preview, setPreview] = useState<DeletePreview | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -76,6 +80,7 @@ export function DeleteTaskButton({ taskId, taskCode }: { taskId: string; taskCod
       <ImpactDialog
         open={Boolean(preview)}
         title={`Delete ${taskCode}?`}
+        description={taskDescription}
         counts={records.map(([label, count]) => ({ label, count }))}
         confirmText={taskCode}
         busy={isLoading}

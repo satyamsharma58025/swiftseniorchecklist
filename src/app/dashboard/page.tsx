@@ -113,7 +113,7 @@ export default async function DashboardPage({
           ))}
         </section>
 
-        <section className="grid gap-6 xl:grid-cols-[1.45fr_0.55fr]">
+        <section className="grid items-start gap-6 xl:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.35fr)]">
           <Suspense fallback={<DashboardHealthSkeleton />}>
             <DashboardHealthPanel today={today} inactiveTasks={inactiveTaskCount} />
           </Suspense>
@@ -123,31 +123,31 @@ export default async function DashboardPage({
             employees={employeeStats}
             assignedCount={assignedEmployeesCount}
           />
+        </section>
 
-          <aside className="space-y-6">
-            <div className="neo-border bg-white p-5 neo-shadow-sm">
+        <section className="neo-border bg-white p-5 neo-shadow-sm" aria-labelledby="escalations-title">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
               <p className="text-[10px] font-black uppercase tracking-[0.24em] text-ink/70">Attention required</p>
-              <h2 className="brand-display mt-2 text-2xl text-ink">Escalations</h2>
-
-              {escalatedTasks.length === 0 ? (
-                <div className="mt-4">
-                  <PageEmptyState title="No escalations today" description="Review the checklist for open or not-done tasks." href={`/checklist/${today}`} actionLabel="Review checklist" />
-                </div>
-              ) : (
-                <div className="mt-4 space-y-3">
-                  {escalatedTasks.map((item) => (
-                    <div key={`${item.employeeName}-${item.taskDescription}`} className="neo-border bg-hot-pink p-3">
-                      <p className="text-sm font-black uppercase tracking-[0.04em] text-ink">{item.employeeName}</p>
-                      <p className="mt-1 text-xs text-ink/80">{item.taskDescription}</p>
-                      <StatusBadge status="ESCALATED" className="mt-2" />
-                      <p className="mt-2 text-[10px] font-black uppercase tracking-[0.14em] text-ink/70">Supervisor: {item.supervisorName}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <h2 id="escalations-title" className="brand-display mt-2 text-2xl text-ink">Escalations</h2>
             </div>
+            <span className="sticker bg-hot-pink text-ink">{escalatedTasks.length} escalated</span>
+          </div>
 
-          </aside>
+          {escalatedTasks.length === 0 ? (
+            <PageEmptyState title="No escalations today" description="Review the checklist for open or not-done tasks." href={`/checklist/${today}`} actionLabel="Review checklist" />
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {escalatedTasks.map((item) => (
+                <div key={`${item.employeeName}-${item.taskDescription}`} className="neo-border bg-hot-pink p-3">
+                  <p className="text-sm font-black uppercase tracking-[0.04em] text-ink">{item.employeeName}</p>
+                  <p className="mt-1 text-xs text-ink/80">{item.taskDescription}</p>
+                  <StatusBadge status="ESCALATED" className="mt-2" />
+                  <p className="mt-2 text-[10px] font-black uppercase tracking-[0.14em] text-ink/70">Supervisor: {item.supervisorName}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </div>

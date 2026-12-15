@@ -18,7 +18,7 @@ import {
 
 type StatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
 
-const fieldClass = "min-h-11 rounded-xl border border-ink/15 bg-white px-3 py-2.5 text-sm text-ink shadow-sm outline-none focus:border-brand-saffron focus:ring-2 focus:ring-brand-saffron/20";
+const fieldClass = "neo-border min-h-11 w-full bg-paper px-3 py-2.5 text-sm text-ink outline-none focus:shadow-[4px_4px_0_0_var(--ink)]";
 
 function matchesSearch(task: TaskManagementTask, query: string): boolean {
   return [
@@ -52,7 +52,7 @@ export function EmployeeTaskCards({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>(inactiveOnly ? "INACTIVE" : "ALL");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(inactiveOnly ? "INACTIVE" : "ACTIVE");
   const [cadenceFilter, setCadenceFilter] = useState("ALL");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
@@ -63,17 +63,13 @@ export function EmployeeTaskCards({
   const tasks = initialTasks;
   const groups = useMemo(() => groupTasksByEmployee(employees, tasks), [employees, tasks]);
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  const hasFilters = Boolean(normalizedQuery) || statusFilter !== "ALL" || cadenceFilter !== "ALL";
+  const isDefaultActiveView = !normalizedQuery && statusFilter === "ACTIVE" && cadenceFilter === "ALL";
   const visibleGroups = groups.flatMap((group) => {
     const employeeMatches = normalizedQuery.length > 0 && [
       group.employee.name,
       group.employee.designation,
       group.employee.department,
     ].some((value) => value.toLocaleLowerCase().includes(normalizedQuery));
-
-    if (group.tasks.length === 0) {
-      return hasFilters ? [] : [{ ...group, totalTasks: 0 }];
-    }
 
     const visibleTasks = group.tasks.filter((task) => {
       const matchesStatus = statusFilter === "ALL"
@@ -82,7 +78,18 @@ export function EmployeeTaskCards({
       return matchesStatus && matchesCadence && (employeeMatches || matchesSearch(task, normalizedQuery));
     });
 
-    return visibleTasks.length ? [{ ...group, tasks: visibleTasks, totalTasks: group.tasks.length }] : [];
+    const activeTaskCount = group.tasks.filter((task) => task.active).length;
+    const inactiveTaskCount = group.tasks.length - activeTaskCount;
+    const keepEmployeeCard = isDefaultActiveView && group.employee.active;
+    return visibleTasks.length || keepEmployeeCard
+      ? [{
+          ...group,
+          tasks: visibleTasks,
+          totalTasks: group.tasks.length,
+          activeTaskCount,
+          inactiveTaskCount,
+        }]
+      : [];
   });
   const visibleTaskIds = visibleGroups.flatMap((group) => group.tasks.map((task) => task.id));
   const selectedVisibleIds = selectedIds.filter((id) => visibleTaskIds.includes(id));
@@ -102,11 +109,17 @@ export function EmployeeTaskCards({
     router.refresh();
   }
 
+  function clearFilters() {
+    setQuery("");
+    setStatusFilter("ACTIVE");
+    setCadenceFilter("ALL");
+  }
+
   return (
     <section className="space-y-5" aria-label="Task Master employee cards">
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="flex items-center gap-3 rounded-2xl border border-ink/10 bg-white p-4 shadow-sm">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-paper text-brand-navy">
+        <div className="neo-border flex items-center gap-3 bg-white p-4 neo-shadow-sm">
+          <span className="neo-border flex h-11 w-11 items-center justify-center bg-paper text-brand-navy">
             <Users aria-hidden="true" size={20} />
           </span>
           <div>
@@ -114,18 +127,18 @@ export function EmployeeTaskCards({
             <p className="mt-0.5 text-2xl font-black">{groups.filter((group) => group.employee.active).length}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3 rounded-2xl border border-emerald-900/10 bg-emerald-50 p-4 shadow-sm">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-green/20 text-emerald-900">
+        <div className="neo-border flex items-center gap-3 bg-brand-green p-4 neo-shadow-sm">
+          <span className="neo-border flex h-11 w-11 items-center justify-center bg-white text-ink">
             <CheckCircle2 aria-hidden="true" size={20} />
           </span>
           <div>
-            <p className="text-xs font-bold text-emerald-950/70">Active tasks</p>
-            <p className="mt-0.5 text-2xl font-black text-emerald-950">{totalActive}</p>
+            <p className="text-xs font-bold text-ink/70">Active tasks</p>
+            <p className="mt-0.5 text-2xl font-black text-ink">{totalActive}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3 rounded-2xl border border-ink/10 bg-[#f7f3ed] p-4 shadow-sm">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-ink/5 text-ink/65">
-            <span className="h-3 w-3 rounded-full border-2 border-current" />
+        <div className="neo-border flex items-center gap-3 bg-paper p-4 neo-shadow-sm">
+          <span className="neo-border flex h-11 w-11 items-center justify-center bg-white text-ink/65">
+            <span className="h-3 w-3 border-2 border-current" />
           </span>
           <div>
             <p className="text-xs font-bold text-ink/65">Inactive tasks</p>
@@ -134,10 +147,10 @@ export function EmployeeTaskCards({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-ink/10 bg-white p-4 shadow-sm">
+      <div className="neo-border bg-white p-4 neo-shadow-sm">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <label className="min-w-0 flex-1 text-xs font-bold text-ink/70">
-            <span className="flex items-center gap-2">
+          <label className="min-w-0 flex-1 text-[10px] font-black uppercase tracking-[0.16em]">
+            <span className="flex items-center gap-2 text-ink/75">
               <Search aria-hidden="true" size={15} />
               Search employees and tasks
             </span>
@@ -149,7 +162,7 @@ export function EmployeeTaskCards({
               className={`${fieldClass} mt-2 w-full`}
             />
           </label>
-          <label className="text-xs font-bold text-ink/70">
+          <label className="text-[10px] font-black uppercase tracking-[0.16em]">
             Status
             <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)} className={`${fieldClass} mt-2 block w-full`}>
               <option value="ALL">All task statuses</option>
@@ -157,7 +170,7 @@ export function EmployeeTaskCards({
               <option value="INACTIVE">Inactive</option>
             </select>
           </label>
-          <label className="text-xs font-bold text-ink/70">
+          <label className="text-[10px] font-black uppercase tracking-[0.16em]">
             Cadence
             <select value={cadenceFilter} onChange={(event) => setCadenceFilter(event.target.value)} className={`${fieldClass} mt-2 block w-full`}>
               <option value="ALL">All cadences</option>
@@ -166,8 +179,8 @@ export function EmployeeTaskCards({
               ))}
             </select>
           </label>
-          {(query || statusFilter !== "ALL" || cadenceFilter !== "ALL") ? (
-            <button type="button" onClick={() => { setQuery(""); setStatusFilter("ALL"); setCadenceFilter("ALL"); }} className="min-h-11 rounded-xl border border-ink/15 bg-paper px-4 py-2 text-xs font-bold text-ink hover:bg-sun-yellow">
+          {(query || statusFilter !== "ACTIVE" || cadenceFilter !== "ALL") ? (
+            <button type="button" onClick={clearFilters} className="neo-press neo-border bg-white px-3 py-2 text-xs font-black uppercase">
               Clear filters
             </button>
           ) : null}
@@ -175,13 +188,13 @@ export function EmployeeTaskCards({
       </div>
 
       {canWrite && selectedVisibleIds.length ? (
-        <div className="sticky top-2 z-20 rounded-2xl border border-ink/15 bg-white p-3 shadow-[0_10px_28px_rgba(10,10,10,0.14)]">
+        <div className="sticky top-2 z-20 border-[3px] border-ink bg-white p-3 neo-shadow-md">
           <TaskBulkActions selectedIds={selectedVisibleIds} tasks={bulkTasks} />
         </div>
       ) : null}
 
       {notice ? (
-        <div role="status" className="flex items-start justify-between gap-3 rounded-xl border border-emerald-900/15 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-950">
+        <div role="status" className="flex items-start justify-between gap-3 border-[3px] border-ink bg-brand-green px-4 py-3 text-sm font-semibold text-ink">
           <p>{notice}</p>
           <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss task update message" className="font-black">×</button>
         </div>
@@ -191,12 +204,11 @@ export function EmployeeTaskCards({
         <div className="grid gap-4 xl:grid-cols-2">
           {visibleGroups.map((group) => {
             const isOpen = openGroups.has(group.employee.id) || Boolean(normalizedQuery);
-            const activeCount = group.tasks.filter((task) => task.active).length;
             const highCount = group.tasks.filter((task) => task.priority === "HIGH").length;
             return (
-              <article key={group.employee.id} className="group min-w-0 overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-[0_8px_24px_rgba(10,10,10,0.07)] transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_32px_rgba(10,10,10,0.12)]">
-                <header className="relative bg-brand-navy px-4 pb-4 pt-5 text-paper">
-                  <span className="absolute inset-x-0 top-0 h-1 bg-brand-saffron" />
+              <article key={group.employee.id} className="group min-w-0 border-[3px] border-ink bg-white neo-shadow-sm transition-transform hover:-translate-y-0.5">
+                <header className="relative border-b-[3px] border-ink bg-sun-yellow p-4 pt-5 text-ink">
+                  <span className="absolute inset-x-0 top-0 h-1.5 bg-brand-saffron" />
                   <div className="flex min-w-0 items-center gap-3">
                     <button
                       type="button"
@@ -208,31 +220,30 @@ export function EmployeeTaskCards({
                         else next.add(group.employee.id);
                         return next;
                       })}
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                      className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left"
                     >
-                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sun-yellow text-lg font-black text-ink shadow-sm">
+                      <span className="neo-border flex h-12 w-12 shrink-0 items-center justify-center bg-white text-lg font-black text-ink neo-shadow-sm">
                         {group.employee.name.trim().charAt(0).toUpperCase()}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-base font-extrabold text-white">{group.employee.name}</span>
-                        <span className="mt-1 block truncate text-xs font-medium text-paper/75">
+                        <span className="brand-display block truncate text-xl">{group.employee.name}</span>
+                        <span className="mt-1 block truncate text-xs font-semibold text-ink/70">
                           {[group.employee.designation, group.employee.department].filter(Boolean).join(" · ") || "Employee"}
                         </span>
                       </span>
-                      <ChevronDown aria-hidden="true" size={19} className={`shrink-0 text-paper/70 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                      <ChevronDown aria-hidden="true" size={19} className={`shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                     </button>
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold ${group.employee.active ? "bg-emerald-400/15 text-emerald-100" : "bg-white/10 text-paper/80"}`}>
-                      <span className={`h-2 w-2 rounded-full ${group.employee.active ? "bg-emerald-400" : "bg-paper/50"}`} />
+                    <span className={`sticker ${group.employee.active ? "bg-brand-green" : "bg-paper"}`}>
                       {group.employee.active ? "Active employee" : "Archived"}
                     </span>
-                    <span className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-paper">
-                      {hasFilters ? `${group.tasks.length} matching` : `${group.totalTasks} task${group.totalTasks === 1 ? "" : "s"}`}
+                    <span className="sticker bg-white">
+                      {group.tasks.length} {statusFilter === "ACTIVE" ? "active" : statusFilter === "INACTIVE" ? "inactive" : "shown"}
                     </span>
                     {highCount > 0 ? (
-                      <span className="rounded-full bg-hot-pink/15 px-3 py-1.5 text-xs font-semibold text-pink-100">
+                      <span className="sticker bg-hot-pink">
                         {highCount} high priority
                       </span>
                     ) : null}
@@ -240,7 +251,7 @@ export function EmployeeTaskCards({
                       <button
                         type="button"
                         onClick={() => setAddingEmployee(group.employee)}
-                        className="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sun-yellow px-3.5 py-2 text-xs font-extrabold text-ink shadow-sm transition hover:bg-white focus-visible:outline-white"
+                        className="neo-press neo-border ml-auto inline-flex items-center gap-1.5 bg-brand-green px-3 py-2 text-xs font-black uppercase"
                       >
                         <Plus aria-hidden="true" size={16} />
                         Add task
@@ -248,9 +259,10 @@ export function EmployeeTaskCards({
                     ) : null}
                   </div>
 
-                  <div className="mt-3 flex items-center gap-4 text-xs text-paper/75">
-                    <span><strong className="text-white">{activeCount}</strong> active</span>
-                    <span><strong className="text-white">{group.tasks.length - activeCount}</strong> inactive{hasFilters ? ` of ${group.totalTasks}` : ""}</span>
+                  <div className="mt-3 flex items-center gap-4 border-t border-ink/20 pt-3 text-xs font-semibold text-ink/70">
+                    <span><strong className="text-ink">{group.activeTaskCount}</strong> active</span>
+                    <span><strong className="text-ink">{group.inactiveTaskCount}</strong> inactive</span>
+                    <span><strong className="text-ink">{group.totalTasks}</strong> total</span>
                   </div>
                 </header>
 
@@ -265,7 +277,7 @@ export function EmployeeTaskCards({
                         hasPause: task.hasPause,
                       });
                       return (
-                        <div key={task.id} className={`border-l-4 px-4 py-4 transition-colors ${selectedIds.includes(task.id) ? "border-brand-saffron bg-sun-yellow/10" : "border-transparent hover:bg-paper/45"}`}>
+                        <div key={task.id} className={`border-l-4 px-4 py-4 transition-colors ${selectedIds.includes(task.id) ? "border-brand-saffron bg-sun-yellow/20" : "border-transparent hover:bg-paper"}`}>
                           <div className="flex flex-wrap items-start gap-3">
                             {canWrite && !task.oneOff ? (
                               <input
@@ -278,14 +290,14 @@ export function EmployeeTaskCards({
                             ) : null}
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-md bg-paper px-2 py-1 font-mono text-xs font-bold text-ink/80">{task.taskCode}</span>
-                                <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${task.active && task.employeeActive ? "bg-emerald-100 text-emerald-900" : "bg-ink/5 text-ink/65"}`}>
+                                <span className="border-2 border-ink bg-paper px-2 py-1 font-mono text-xs font-black text-ink">{task.taskCode}</span>
+                                <span className={`sticker ${task.active && task.employeeActive ? "bg-brand-green" : "bg-paper"}`}>
                                   {task.active && task.employeeActive ? "Active" : task.employeeActive ? "Inactive" : "Employee archived"}
                                 </span>
-                                <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${task.priority === "HIGH" ? "bg-hot-pink/15 text-rose-900" : task.priority === "MEDIUM" ? "bg-sun-yellow/40 text-ink" : "bg-paper text-ink/70"}`}>
+                                <span className={`sticker ${task.priority === "HIGH" ? "bg-hot-pink" : task.priority === "MEDIUM" ? "bg-sun-yellow" : "bg-paper"}`}>
                                   {task.priority}
                                 </span>
-                                {task.oneOff ? <span className="rounded-full bg-brand-saffron/10 px-2.5 py-1 text-[11px] font-bold text-brand-saffron">One-off</span> : null}
+                                {task.oneOff ? <span className="sticker bg-brand-saffron text-white">One-off</span> : null}
                               </div>
                               <p className="mt-2.5 text-sm font-semibold leading-relaxed text-ink">{task.taskDescription}</p>
                               <p className="mt-1 text-xs text-ink/60">
@@ -296,7 +308,7 @@ export function EmployeeTaskCards({
                                 <p className="mt-2 text-xs font-medium text-ink/70">Task master owner: {task.employeeName}</p>
                               ) : null}
                               {task.nextAssignedEmployeeName && task.nextAssignedDate ? (
-                                <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-brand-navy">
+                                <p className="mt-2 flex items-center gap-1.5 border-l-4 border-brand-navy bg-paper px-2 py-1.5 text-xs font-semibold text-brand-navy">
                                   <ArrowRightLeft aria-hidden="true" size={14} />
                                   Scheduled to move to {task.nextAssignedEmployeeName} on {task.nextAssignedDate}
                                 </p>
@@ -309,7 +321,7 @@ export function EmployeeTaskCards({
                                   <button
                                     type="button"
                                     onClick={() => setEditingId((current) => current === task.id ? null : task.id)}
-                                    className="min-h-10 rounded-lg border border-ink/15 bg-white px-3 py-2 text-xs font-bold text-ink hover:border-brand-navy hover:bg-paper"
+                                    className="neo-press neo-border bg-paper px-3 py-2 text-[10px] font-black uppercase"
                                   >
                                     {editingId === task.id ? "Close editor" : "Edit"}
                                   </button>
@@ -331,13 +343,34 @@ export function EmployeeTaskCards({
                         </div>
                       );
                     }) : (
-                      <div className="p-5 text-sm text-ink/70">No tasks assigned yet. Add the first task from this employee card.</div>
+                      <div className="bg-white p-5 text-sm text-ink/70">
+                        {group.totalTasks
+                          ? "No tasks match the selected filters. Change status or cadence to see other tasks."
+                          : "No tasks assigned yet. Add the first task from this employee card."}
+                      </div>
                     )}
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between gap-3 px-4 py-3 text-xs font-medium text-ink/55">
-                    <span>{activeCount} active · {group.tasks.length - activeCount} inactive</span>
-                    <span>Click to view tasks</span>
+                    <div className="border-t-[3px] border-ink bg-white p-3">
+                      {group.tasks.slice(0, 2).map((task) => (
+                        <p key={task.id} className="truncate border-b border-ink/10 px-1 py-2 text-xs">
+                          <span className="font-black">{task.taskCode}</span>
+                          <span className="mx-2 text-ink/35">/</span>
+                          <span>{task.taskDescription}</span>
+                        </p>
+                      ))}
+                      <div className="flex items-center justify-between gap-3 pt-2">
+                        <span className="text-xs font-semibold text-ink/65">
+                          {group.tasks.length ? `${group.tasks.length} active task${group.tasks.length === 1 ? "" : "s"} shown` : `${group.inactiveTaskCount} inactive task${group.inactiveTaskCount === 1 ? "" : "s"}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setOpenGroups((current) => new Set(current).add(group.employee.id))}
+                          className="neo-press neo-border bg-paper px-3 py-1.5 text-[10px] font-black uppercase"
+                        >
+                          View tasks
+                        </button>
+                      </div>
                   </div>
                 )}
               </article>
@@ -345,8 +378,8 @@ export function EmployeeTaskCards({
           })}
         </div>
       ) : (
-        <div className="rounded-2xl border border-dashed border-ink/20 bg-white px-6 py-12 text-center shadow-sm">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-paper text-brand-navy">
+        <div className="border-[3px] border-dashed border-ink/40 bg-white px-6 py-12 text-center">
+          <span className="neo-border mx-auto flex h-12 w-12 items-center justify-center bg-paper text-brand-navy">
             <Search aria-hidden="true" size={20} />
           </span>
           <h2 className="mt-4 text-lg font-extrabold">No tasks match these filters</h2>

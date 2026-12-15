@@ -107,10 +107,11 @@ export default async function AdminTasksPage({
         </div>
       }
     >
-      <div className="mb-5 rounded-xl border border-ink/10 border-l-4 border-l-brand-saffron bg-white px-4 py-3 text-sm text-ink/70 shadow-sm">
+      <div className="mb-5 neo-border border-l-[8px] border-l-brand-saffron bg-white px-4 py-3 text-sm text-ink/75 neo-shadow-sm">
         Tasks are grouped by their effective employee assignment. Search the full task description, review upcoming transfers, and manage each task from its employee card.
       </div>
       <EmployeeTaskCards
+        key={params.inactiveOnly === "true" ? "inactive-tasks" : "active-tasks"}
         employees={employeeRows}
         initialTasks={taskRows}
         canWrite={canWrite}

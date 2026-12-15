@@ -146,7 +146,16 @@ describe("getDueTaskMasters", () => {
 
     const result = await getDueTaskMasters(runDate);
 
-    expect(db.taskMaster.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { active: true } }));
+    expect(db.taskMaster.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { active: true },
+      include: expect.objectContaining({
+        reassignments: {
+          where: { effectiveDate: { lte: runDate } },
+          orderBy: { effectiveDate: "desc" },
+          take: 1,
+        },
+      }),
+    }));
     expect(result.tasks).toHaveLength(1);
     expect(result.tasks[0].employeeId).toBe("emp-2");
   });

@@ -18,6 +18,10 @@ that follow. Current behavior is:
   cache is used. Generation batches existing queue/checklist lookups and
   reserves missing queue codes as a date-scoped range before bounded-concurrent
   per-task materialization; failed batch lookups fall back to per-task reads.
+  Generation also loads only the latest applicable reassignment. Additional
+  indexes support task/employee joins, reassignment and pause lookups,
+  checklist-linked audit counts, legacy notification deduplication, and
+  employee dispatch history.
 - FormBridge posts submissions directly to `/api/integrations/form/submit`.
   Employee-specific form submissions include an employee key and only update
   that employee's rows. Database failures are not acknowledged as duplicates;

@@ -171,7 +171,11 @@ export async function getDueTaskMasters(targetDate: Date): Promise<DueTaskSet> {
     where: { active: true },
     include: {
       employee: { include: { supervisor: true } },
-      reassignments: { orderBy: { effectiveDate: "desc" } },
+      reassignments: {
+        where: { effectiveDate: { lte: targetDate } },
+        orderBy: { effectiveDate: "desc" },
+        take: 1,
+      },
     },
   });
 

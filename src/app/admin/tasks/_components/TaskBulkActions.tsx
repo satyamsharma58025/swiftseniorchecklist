@@ -85,7 +85,7 @@ export function TaskBulkActions({
         <span className="text-xs font-black uppercase">{selectedIds.length} selected</span>
         <button type="button" onClick={activate} disabled={busy} className="neo-press border-[3px] border-ink bg-brand-green px-3 py-2 text-xs font-black uppercase">Activate</button>
         <button type="button" onClick={() => void request("DEACTIVATE")} disabled={busy} className="neo-press border-[3px] border-ink bg-sun-yellow px-3 py-2 text-xs font-black uppercase">Deactivate</button>
-        <button type="button" onClick={changeSchedule} disabled={busy} className="neo-press border-[3px] border-ink bg-cyber-cyan px-3 py-2 text-xs font-black uppercase">Change schedule</button>
+        <button type="button" onClick={changeSchedule} disabled={busy} className="neo-press border-[3px] border-ink bg-brand-navy px-3 py-2 text-xs font-black uppercase text-white">Change schedule</button>
       </div>
       {error ? <p role="alert" className="mt-2 text-sm font-bold text-red-800">{error}</p> : null}
       <ConfirmDialog
@@ -110,7 +110,7 @@ export function TaskBulkActions({
             </label>
             <div className="mt-5 flex justify-end gap-3">
               <button type="button" onClick={() => setMode(null)} className="neo-border bg-paper px-4 py-2 font-bold">Cancel</button>
-              <button type="button" disabled={busy} onClick={() => void request("CHANGE_SCHEDULE", cadence, scheduleDetail || null)} className="neo-border bg-cyber-cyan px-4 py-2 font-bold">Save</button>
+              <button type="button" disabled={busy} onClick={() => void request("CHANGE_SCHEDULE", cadence, scheduleDetail || null)} className="neo-border bg-brand-navy px-4 py-2 font-bold text-white">Save</button>
             </div>
           </div>
         </div>

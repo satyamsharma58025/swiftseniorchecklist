@@ -99,7 +99,7 @@ export default async function AdminTasksPage({
     <AdminPageShell
       eyebrow="Admin"
       title="Task Master"
-      accent="bg-cyber-cyan"
+      accent="bg-sun-yellow"
       icon={ClipboardList}
       primaryAction={
         <div className="border-[3px] border-ink bg-white px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em]">
@@ -107,7 +107,7 @@ export default async function AdminTasksPage({
         </div>
       }
     >
-      <div className="mb-5 border-l-[5px] border-cyber-cyan bg-white px-4 py-3 text-sm text-ink/75">
+      <div className="mb-5 rounded-xl border border-ink/10 border-l-4 border-l-brand-saffron bg-white px-4 py-3 text-sm text-ink/70 shadow-sm">
         Tasks are grouped by their effective employee assignment. Search the full task description, review upcoming transfers, and manage each task from its employee card.
       </div>
       <EmployeeTaskCards

@@ -180,6 +180,18 @@ textarea::placeholder {
   transform: rotate(2deg);
 }
 
+.checklist-task-table th,
+.checklist-task-table td {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checklist-task-table .sticker {
+  padding: 0.3rem 0.35rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.02em;
+}
+
 @media (max-width: 767px) {
   [data-table-scroll] {
     overflow: visible;
@@ -224,6 +236,15 @@ textarea::placeholder {
     padding: 0.75rem;
     font-size: 0.875rem;
     overflow-wrap: anywhere;
+  }
+
+  .checklist-task-table tbody td {
+    grid-template-columns: minmax(5rem, 30%) minmax(0, 1fr);
+  }
+
+  .checklist-task-table tbody td > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   table[data-responsive-table] tbody td::before {

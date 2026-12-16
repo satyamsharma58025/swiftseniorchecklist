@@ -553,12 +553,19 @@ export function ChecklistPanel({
   };
 
   const renderTaskTable = (rows: ChecklistTaskRow[]) => (
-    <div className="mt-3 overflow-x-auto border-[3px] border-ink bg-white">
-      <table data-responsive-table="true" className="min-w-full border-collapse text-left text-sm">
+    <div className="mt-3 overflow-hidden border-[3px] border-ink bg-white">
+      <table data-responsive-table="true" className="checklist-task-table w-full table-fixed border-collapse text-left text-sm">
+        <colgroup>
+          <col className="w-[42%]" />
+          <col className="w-[10%]" />
+          <col className="w-[14%]" />
+          <col className="w-[20%]" />
+          <col className="w-[14%]" />
+        </colgroup>
         <thead className="bg-ink text-paper">
           <tr>
-            {["No.", "Employee", "Task description", "Code", "Schedule", "Priority", "Status / tracking", "Remarks", "Actions"].map((label) => (
-              <th key={label} className="border-[3px] border-ink px-3 py-3 text-[10px] font-black uppercase tracking-[0.14em]">
+            {["Task details", "Priority", "Status", "Remarks", "Actions"].map((label) => (
+              <th key={label} className="border-[3px] border-ink px-2 py-3 text-[10px] font-black uppercase tracking-[0.1em]">
                 {label}
               </th>
             ))}
@@ -567,40 +574,45 @@ export function ChecklistPanel({
         <tbody>
           {rows.map((item, index) => (
             <tr id={`checklist-task-${item.id}`} key={item.id} className="scroll-mt-24 bg-white">
-              <td data-label="No." className="border-[3px] border-ink px-3 py-3 align-top font-black">{index + 1}</td>
-              <td data-label="Employee" className="border-[3px] border-ink px-3 py-3 align-top">
-                <p className="font-black uppercase">{item.employeeName}</p>
-                {item.designation ? <p className="mt-1 text-xs font-semibold text-ink/70">{item.designation}</p> : null}
+              <td data-label="Task details" className="border-[3px] border-ink px-2 py-3 align-top">
+                <div className="min-w-0 space-y-1.5">
+                  <p className="text-[10px] font-black uppercase tracking-[0.1em] text-ink/60">
+                    {index + 1}. {item.employeeName}{item.designation ? ` · ${item.designation}` : ""}
+                  </p>
+                  <p className="break-words font-black uppercase leading-snug">{item.taskDescription}</p>
+                  <p className="break-all font-mono text-[10px] font-bold text-ink/70">{item.checklistCode}</p>
+                  <p className="break-words text-xs font-semibold text-ink/70">
+                    {[item.cadence, item.scheduleDetail, item.category].filter(Boolean).join(" · ") || "Schedule not set"}
+                  </p>
+                </div>
               </td>
-              <td data-label="Task description" className="border-[3px] border-ink px-3 py-3 align-top">
-                <p className="min-w-56 font-black uppercase leading-snug">{item.taskDescription}</p>
-              </td>
-              <td data-label="Code" className="border-[3px] border-ink px-3 py-3 align-top">
-                <span className="font-mono text-xs font-bold">{item.checklistCode}</span>
-              </td>
-              <td data-label="Schedule" className="border-[3px] border-ink px-3 py-3 align-top">
-                <p className="font-black uppercase">{item.cadence ?? "Not set"}</p>
-                {item.scheduleDetail ? <p className="mt-1 text-xs text-ink/70">{item.scheduleDetail}</p> : null}
-                {item.category ? <p className="mt-1 text-xs font-semibold text-ink/70">{item.category}</p> : null}
-              </td>
-              <td data-label="Priority" className="border-[3px] border-ink px-3 py-3 align-top">
+              <td data-label="Priority" className="border-[3px] border-ink px-2 py-3 align-top">
                 <span className={`sticker text-ink ${item.priority === "HIGH" ? "bg-hot-pink" : item.priority === "MEDIUM" ? "bg-sun-yellow" : "bg-paper"}`}>
                   {item.priority}
                 </span>
               </td>
-              <td data-label="Status / tracking" className="border-[3px] border-ink px-3 py-3 align-top">
-                <div className="space-y-2">
-                  <StatusBadge status={item.escalated ? "ESCALATED" : item.status} />
-                  {item.reminderCount > 0 ? <p className="sticker inline-block bg-cyber-cyan text-ink">Reminders: {item.reminderCount}</p> : null}
+              <td data-label="Status" className="border-[3px] border-ink px-2 py-3 align-top">
+                <div className="min-w-0 space-y-2">
+                  <StatusBadge
+                    status={item.escalated ? "ESCALATED" : item.status}
+                    className="max-w-full flex-wrap whitespace-normal"
+                  />
+                  {item.reminderCount > 0 ? <p className="sticker inline-block max-w-full break-words bg-cyber-cyan text-ink">Reminders: {item.reminderCount}</p> : null}
                   {item.formSubmittedAt ? (
-                    <p className="text-xs font-bold text-ink/70">
+                    <p className="break-words text-xs font-bold text-ink/70">
                       Via form {new Date(item.formSubmittedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}
                     </p>
                   ) : null}
                 </div>
               </td>
-              <td data-label="Remarks" className="border-[3px] border-ink px-3 py-3 align-top">
-                <div className="min-w-56 space-y-2">
+              <td data-label="Remarks" className="border-[3px] border-ink px-2 py-3 align-top">
+                <div className="min-w-0 space-y-2">
+                  {item.seniorRemarks ? (
+                    <p className="break-words border-l-4 border-sun-yellow bg-sun-yellow/30 p-2 text-xs text-ink">
+                      <span className="mb-1 block text-[9px] font-black uppercase tracking-[0.1em]">Current senior remark</span>
+                      {item.seniorRemarks}
+                    </p>
+                  ) : null}
                   <label htmlFor={`remarks-${item.id}`} className="block text-[10px] font-black uppercase tracking-[0.12em] text-ink/70">Senior remark</label>
                   <input
                     id={`remarks-${item.id}`}
@@ -615,35 +627,35 @@ export function ChecklistPanel({
                         void saveRemarkOnly(item.id);
                       }
                     }}
-                    className="neo-border min-h-11 w-full bg-paper/50 px-3 py-2 text-sm font-semibold text-ink placeholder:text-ink/50 focus:bg-white focus:outline-none"
+                    className="neo-border min-h-11 min-w-0 w-full bg-paper/50 px-2 py-2 text-sm font-semibold text-ink placeholder:text-ink/50 focus:bg-white focus:outline-none"
                   />
                   {editingRemarks[item.id] !== undefined && editingRemarks[item.id] !== (item.seniorRemarks ?? "") ? (
                     <button
                       type="button"
                       onClick={() => saveRemarkOnly(item.id)}
                       disabled={savingId === item.id}
-                      className="neo-press neo-border min-h-11 bg-electric-lime px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-ink"
+                      className="neo-press neo-border min-h-11 max-w-full bg-electric-lime px-2 py-2 text-[10px] font-black uppercase tracking-[0.1em] text-ink"
                     >
                       {savingId === item.id ? "Saving..." : "Save remark"}
                     </button>
                   ) : null}
                   {item.employeeResponse ? (
-                    <p className="neo-border bg-electric-lime p-2 text-xs text-ink">
-                      <span className="block text-[9px] font-black uppercase tracking-[0.12em]">Employee response</span>
+                    <p className="neo-border break-words bg-electric-lime p-2 text-xs text-ink">
+                      <span className="mb-1 block text-[9px] font-black uppercase tracking-[0.12em]">Employee response</span>
                       {item.employeeResponse}
                     </p>
                   ) : null}
                 </div>
               </td>
-              <td data-label="Actions" className="border-[3px] border-ink px-3 py-3 align-top">
-                <div className="flex min-w-36 flex-col gap-2">
+              <td data-label="Actions" className="border-[3px] border-ink px-2 py-3 align-top">
+                <div className="flex min-w-0 flex-col gap-2">
                   <button
                     type="button"
                     onClick={() => updateStatus(item.id, "DONE")}
                     disabled={savingId === item.id}
                     aria-busy={savingId === item.id}
                     data-task-action="done"
-                    className={`neo-press neo-border min-h-11 px-3 py-2 text-sm font-black text-ink ${item.status === "DONE" ? "bg-white" : "bg-brand-green"}`}
+                    className={`neo-press neo-border min-h-11 min-w-0 w-full whitespace-normal break-words px-1 py-2 text-xs font-black text-ink ${item.status === "DONE" ? "bg-white" : "bg-brand-green"}`}
                   >
                     {item.status === "DONE" ? "Completed" : "Mark done"}
                   </button>
@@ -652,7 +664,7 @@ export function ChecklistPanel({
                     onClick={() => updateStatus(item.id, "NOT_DONE")}
                     disabled={savingId === item.id}
                     aria-busy={savingId === item.id}
-                    className={`neo-press neo-border min-h-11 px-3 py-2 text-sm font-black text-ink ${item.status === "NOT_DONE" ? "bg-white" : "bg-hot-pink"}`}
+                    className={`neo-press neo-border min-h-11 min-w-0 w-full whitespace-normal break-words px-1 py-2 text-xs font-black text-ink ${item.status === "NOT_DONE" ? "bg-white" : "bg-hot-pink"}`}
                   >
                     {item.status === "NOT_DONE" ? "Marked not done" : "Mark not done"}
                   </button>

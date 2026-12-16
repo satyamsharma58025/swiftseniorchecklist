@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { FilterX, Search, SkipForward, X } from "lucide-react";
+import { Download, FilterX, Search, SkipForward, X } from "lucide-react";
+import * as XLSX from "xlsx";
 
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PageEmptyState } from "@/components/ui/PageEmptyState";
@@ -231,10 +232,12 @@ export function selectChecklistItems(
 export function ChecklistPanel({
   items,
   employeeName,
+  checklistDate,
   emptyHref = "/dashboard",
 }: {
   items: ChecklistTaskRow[];
   employeeName: string;
+  checklistDate?: string;
   emptyHref?: string;
 }) {
   const [localItems, setLocalItems] = useState(items);
@@ -452,6 +455,88 @@ export function ChecklistPanel({
     setSortBy("ACTION_FIRST");
   };
 
+  const exportAllTasks = () => {
+    const exportDate = checklistDate ?? "Unscheduled";
+    const done = localItems.filter((item) => item.status === "DONE").length;
+    const pending = localItems.filter((item) => item.status === "PENDING").length;
+    const notDone = localItems.filter((item) => item.status === "NOT_DONE").length;
+    const escalated = localItems.filter((item) => item.escalated).length;
+    const headers = [
+      "No.",
+      "Employee",
+      "Designation",
+      "Task description",
+      "Checklist code",
+      "Cadence",
+      "Schedule detail",
+      "Category",
+      "Priority",
+      "Status",
+      "Escalated",
+      "Reminders",
+      "Senior remarks",
+      "Employee response",
+      "Form submitted",
+      "Last updated",
+    ];
+    const rows = [...localItems]
+      .sort((first, second) =>
+        first.employeeName.localeCompare(second.employeeName)
+        || first.taskDescription.localeCompare(second.taskDescription),
+      )
+      .map((item, index) => [
+        index + 1,
+        item.employeeName,
+        item.designation ?? "",
+        item.taskDescription,
+        item.checklistCode,
+        item.cadence ?? "",
+        item.scheduleDetail ?? "",
+        item.category ?? "",
+        item.priority,
+        item.status,
+        item.escalated ? "YES" : "NO",
+        item.reminderCount,
+        item.seniorRemarks ?? "",
+        item.employeeResponse ?? "",
+        item.formSubmittedAt ? new Date(item.formSubmittedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "",
+        item.updatedAt ? new Date(item.updatedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "",
+      ]);
+    const worksheet = XLSX.utils.aoa_to_sheet([
+      ["SWIFT STRIPS INDIA"],
+      ["SWIFT SENIOR CHECKLIST"],
+      [`Checklist date: ${exportDate}`],
+      [`Scope: ${employeeName}`],
+      [`Summary: ${localItems.length} total | ${done} done | ${pending} pending | ${notDone} not done | ${escalated} escalated`],
+      [],
+      headers,
+      ...rows,
+    ]);
+    worksheet["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: headers.length - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: headers.length - 1 } },
+      { s: { r: 2, c: 0 }, e: { r: 2, c: headers.length - 1 } },
+      { s: { r: 3, c: 0 }, e: { r: 3, c: headers.length - 1 } },
+      { s: { r: 4, c: 0 }, e: { r: 4, c: headers.length - 1 } },
+    ];
+    worksheet["!autofilter"] = { ref: `A7:P${rows.length + 7}` };
+    worksheet["!freeze"] = { xSplit: 4, ySplit: 7 };
+    worksheet["!cols"] = headers.map((header, index) => ({
+      wch: index === 3 ? 48 : index >= 12 && index <= 13 ? 34 : Math.min(Math.max(header.length + 4, 12), 26),
+    }));
+
+    const workbook = XLSX.utils.book_new();
+    workbook.Props = {
+      Title: `Swift Strips India Daily Checklist - ${exportDate}`,
+      Subject: `Checklist tasks for ${employeeName}`,
+      Author: "Swift Senior Checklist",
+      Company: "Swift Strips India",
+      Comments: "Exported from Swift Senior Checklist",
+    };
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Daily Checklist");
+    XLSX.writeFile(workbook, `Swift-Strips-Checklist-${exportDate}.xlsx`, { compression: true });
+  };
+
   const jumpToNextOpenTask = () => {
     const nextOpen = filteredItems.find((item) => item.status !== "DONE" || item.escalated);
     if (!nextOpen) return;
@@ -467,103 +552,116 @@ export function ChecklistPanel({
     setPendingJumpTaskId(nextOpen.id);
   };
 
-  const renderTaskCard = (item: ChecklistTaskRow) => (
-    <div id={`checklist-task-${item.id}`} key={item.id} className="neo-border scroll-mt-24 bg-white p-4 neo-shadow-sm">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex-1">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span className="sticker bg-sun-yellow text-[11px] font-black uppercase tracking-[0.14em] text-ink">
-                {item.employeeName}
-              </span>
-              <span className="sticker bg-paper font-mono text-[10px] font-bold text-ink">
-                {item.checklistCode}
-              </span>
-            </div>
-            <p className="text-lg font-black uppercase tracking-[0.04em] text-ink">{item.taskDescription}</p>
-            <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-black uppercase tracking-[0.12em] text-ink">
-              <span className={`sticker text-ink ${item.priority === "HIGH" ? "bg-hot-pink" : item.priority === "MEDIUM" ? "bg-sun-yellow" : "bg-paper"}`}>
-                {item.priority} priority
-              </span>
-              <StatusBadge status={item.escalated ? "ESCALATED" : item.status} />
-              {item.reminderCount > 0 ? <span className="sticker bg-cyber-cyan text-ink">Reminders: {item.reminderCount}</span> : null}
-              {item.formSubmittedAt ? (
-                <span className="sticker bg-paper text-ink">
-                  Via form {new Date(item.formSubmittedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}
+  const renderTaskTable = (rows: ChecklistTaskRow[]) => (
+    <div className="mt-3 overflow-x-auto border-[3px] border-ink bg-white">
+      <table data-responsive-table="true" className="min-w-full border-collapse text-left text-sm">
+        <thead className="bg-ink text-paper">
+          <tr>
+            {["No.", "Employee", "Task description", "Code", "Schedule", "Priority", "Status / tracking", "Remarks", "Actions"].map((label) => (
+              <th key={label} className="border-[3px] border-ink px-3 py-3 text-[10px] font-black uppercase tracking-[0.14em]">
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((item, index) => (
+            <tr id={`checklist-task-${item.id}`} key={item.id} className="scroll-mt-24 bg-white">
+              <td data-label="No." className="border-[3px] border-ink px-3 py-3 align-top font-black">{index + 1}</td>
+              <td data-label="Employee" className="border-[3px] border-ink px-3 py-3 align-top">
+                <p className="font-black uppercase">{item.employeeName}</p>
+                {item.designation ? <p className="mt-1 text-xs font-semibold text-ink/70">{item.designation}</p> : null}
+              </td>
+              <td data-label="Task description" className="border-[3px] border-ink px-3 py-3 align-top">
+                <p className="min-w-56 font-black uppercase leading-snug">{item.taskDescription}</p>
+              </td>
+              <td data-label="Code" className="border-[3px] border-ink px-3 py-3 align-top">
+                <span className="font-mono text-xs font-bold">{item.checklistCode}</span>
+              </td>
+              <td data-label="Schedule" className="border-[3px] border-ink px-3 py-3 align-top">
+                <p className="font-black uppercase">{item.cadence ?? "Not set"}</p>
+                {item.scheduleDetail ? <p className="mt-1 text-xs text-ink/70">{item.scheduleDetail}</p> : null}
+                {item.category ? <p className="mt-1 text-xs font-semibold text-ink/70">{item.category}</p> : null}
+              </td>
+              <td data-label="Priority" className="border-[3px] border-ink px-3 py-3 align-top">
+                <span className={`sticker text-ink ${item.priority === "HIGH" ? "bg-hot-pink" : item.priority === "MEDIUM" ? "bg-sun-yellow" : "bg-paper"}`}>
+                  {item.priority}
                 </span>
-              ) : null}
-            </div>
-
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label htmlFor={`remarks-${item.id}`} className="text-xs font-bold text-ink">Senior remark</label>
-              <input
-                id={`remarks-${item.id}`}
-                type="text"
-                placeholder="Add specific remark for this task..."
-                maxLength={500}
-                value={editingRemarks[item.id] !== undefined ? editingRemarks[item.id] : (item.seniorRemarks ?? "")}
-                onChange={(e) => setEditingRemarks((current) => ({ ...current, [item.id]: e.target.value }))}
-                onKeyDown={(event) => {
-                  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-                    event.preventDefault();
-                    void saveRemarkOnly(item.id);
-                  }
-                }}
-                className="neo-border min-h-11 flex-1 bg-paper/50 px-3 py-2 text-sm font-semibold text-ink placeholder:text-ink/50 focus:bg-white focus:outline-none"
-              />
-              {editingRemarks[item.id] !== undefined && editingRemarks[item.id] !== (item.seniorRemarks ?? "") && (
-                <button
-                  type="button"
-                  onClick={() => saveRemarkOnly(item.id)}
-                  disabled={savingId === item.id}
-                  className="neo-press neo-border min-h-11 bg-electric-lime px-3 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-ink"
-                >
-                  {savingId === item.id ? "Saving..." : "Save remark"}
-                </button>
-              )}
-            </div>
-
-            {(item.seniorRemarks || item.employeeResponse) && (
-              <div className="mt-3 grid gap-2 md:grid-cols-2">
-                {item.seniorRemarks ? (
-                  <div className="neo-border bg-sun-yellow p-3 text-sm text-ink">
-                    <p className="mb-1 text-[10px] font-black uppercase tracking-[0.18em] text-ink/80">Current Senior Remark</p>
-                    <p>{item.seniorRemarks}</p>
-                  </div>
-                ) : null}
-                {item.employeeResponse ? (
-                  <div className="neo-border bg-electric-lime p-3 text-sm text-ink">
-                    <p className="mb-1 text-[10px] font-black uppercase tracking-[0.18em] text-ink/80">Employee response</p>
-                    <p>{item.employeeResponse}</p>
-                  </div>
-                ) : null}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="flex shrink-0 flex-row gap-2 md:flex-col">
-          <button
-            type="button"
-            onClick={() => updateStatus(item.id, "DONE")}
-            disabled={savingId === item.id}
-            aria-busy={savingId === item.id}
-            data-task-action="done"
-            className={`neo-press neo-border min-h-11 px-3 py-2 text-sm font-black text-ink ${item.status === "DONE" ? "bg-white" : "bg-brand-green"}`}
-          >
-            {item.status === "DONE" ? "Completed" : "Mark done"}
-          </button>
-          <button
-            type="button"
-            onClick={() => updateStatus(item.id, "NOT_DONE")}
-            disabled={savingId === item.id}
-            aria-busy={savingId === item.id}
-            className={`neo-press neo-border min-h-11 px-3 py-2 text-sm font-black text-ink ${item.status === "NOT_DONE" ? "bg-white" : "bg-hot-pink"}`}
-          >
-            {item.status === "NOT_DONE" ? "Marked not done" : "Mark not done"}
-          </button>
-        </div>
-      </div>
+              </td>
+              <td data-label="Status / tracking" className="border-[3px] border-ink px-3 py-3 align-top">
+                <div className="space-y-2">
+                  <StatusBadge status={item.escalated ? "ESCALATED" : item.status} />
+                  {item.reminderCount > 0 ? <p className="sticker inline-block bg-cyber-cyan text-ink">Reminders: {item.reminderCount}</p> : null}
+                  {item.formSubmittedAt ? (
+                    <p className="text-xs font-bold text-ink/70">
+                      Via form {new Date(item.formSubmittedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  ) : null}
+                </div>
+              </td>
+              <td data-label="Remarks" className="border-[3px] border-ink px-3 py-3 align-top">
+                <div className="min-w-56 space-y-2">
+                  <label htmlFor={`remarks-${item.id}`} className="block text-[10px] font-black uppercase tracking-[0.12em] text-ink/70">Senior remark</label>
+                  <input
+                    id={`remarks-${item.id}`}
+                    type="text"
+                    placeholder="Add remark..."
+                    maxLength={500}
+                    value={editingRemarks[item.id] !== undefined ? editingRemarks[item.id] : (item.seniorRemarks ?? "")}
+                    onChange={(event) => setEditingRemarks((current) => ({ ...current, [item.id]: event.target.value }))}
+                    onKeyDown={(event) => {
+                      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                        event.preventDefault();
+                        void saveRemarkOnly(item.id);
+                      }
+                    }}
+                    className="neo-border min-h-11 w-full bg-paper/50 px-3 py-2 text-sm font-semibold text-ink placeholder:text-ink/50 focus:bg-white focus:outline-none"
+                  />
+                  {editingRemarks[item.id] !== undefined && editingRemarks[item.id] !== (item.seniorRemarks ?? "") ? (
+                    <button
+                      type="button"
+                      onClick={() => saveRemarkOnly(item.id)}
+                      disabled={savingId === item.id}
+                      className="neo-press neo-border min-h-11 bg-electric-lime px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-ink"
+                    >
+                      {savingId === item.id ? "Saving..." : "Save remark"}
+                    </button>
+                  ) : null}
+                  {item.employeeResponse ? (
+                    <p className="neo-border bg-electric-lime p-2 text-xs text-ink">
+                      <span className="block text-[9px] font-black uppercase tracking-[0.12em]">Employee response</span>
+                      {item.employeeResponse}
+                    </p>
+                  ) : null}
+                </div>
+              </td>
+              <td data-label="Actions" className="border-[3px] border-ink px-3 py-3 align-top">
+                <div className="flex min-w-36 flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => updateStatus(item.id, "DONE")}
+                    disabled={savingId === item.id}
+                    aria-busy={savingId === item.id}
+                    data-task-action="done"
+                    className={`neo-press neo-border min-h-11 px-3 py-2 text-sm font-black text-ink ${item.status === "DONE" ? "bg-white" : "bg-brand-green"}`}
+                  >
+                    {item.status === "DONE" ? "Completed" : "Mark done"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateStatus(item.id, "NOT_DONE")}
+                    disabled={savingId === item.id}
+                    aria-busy={savingId === item.id}
+                    className={`neo-press neo-border min-h-11 px-3 py-2 text-sm font-black text-ink ${item.status === "NOT_DONE" ? "bg-white" : "bg-hot-pink"}`}
+                  >
+                    {item.status === "NOT_DONE" ? "Marked not done" : "Mark not done"}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 
@@ -712,6 +810,14 @@ export function ChecklistPanel({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              onClick={exportAllTasks}
+              disabled={localItems.length === 0}
+              className="neo-press inline-flex min-h-10 items-center gap-2 border-[2px] border-ink bg-sun-yellow px-3 text-xs font-black uppercase text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Download aria-hidden="true" size={15} /> Export all tasks
+            </button>
+            <button
+              type="button"
               onClick={jumpToNextOpenTask}
               disabled={!filteredItems.some((item) => item.status !== "DONE" || item.escalated)}
               className="neo-press inline-flex min-h-10 items-center gap-2 border-[2px] border-ink bg-electric-lime px-3 text-xs font-black uppercase text-ink disabled:cursor-not-allowed disabled:opacity-50"
@@ -803,7 +909,7 @@ export function ChecklistPanel({
                                   <span className="text-[10px] font-black uppercase tracking-[0.12em] text-ink">{section.progress}%</span>
                                 </div>
                               </button>
-                              {sectionExpanded ? <div className="mt-3 space-y-3">{section.rows.map(renderTaskCard)}</div> : null}
+                              {sectionExpanded ? renderTaskTable(section.rows) : null}
                             </div>
                           );
                         })}
@@ -833,7 +939,7 @@ export function ChecklistPanel({
                         <span className="text-[10px] font-black uppercase tracking-[0.12em] text-ink">{section.progress}%</span>
                       </div>
                     </button>
-                    {expanded ? <div className="mt-3 space-y-3">{section.rows.map(renderTaskCard)}</div> : null}
+                    {expanded ? renderTaskTable(section.rows) : null}
                   </div>
                 );
               })}

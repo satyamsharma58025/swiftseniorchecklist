@@ -172,6 +172,7 @@ export function EmployeeTabs({
         <ChecklistPanel
           key={displayedRows.map((row) => `${row.id}:${row.updatedAt ?? ""}`).join("|")}
           employeeName={isAll ? "All Employees" : selectedEmployee?.name ?? "Employee"}
+          checklistDate={date}
           emptyHref={`/queue/${date}`}
           items={displayedRows}
         />

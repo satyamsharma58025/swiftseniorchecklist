@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { groupTasksByEmployee, type TaskManagementTask } from "./employee-task-groups";
+import {
+  groupTasksByEmployee,
+  shouldKeepEmptyEmployeeCard,
+  type TaskManagementEmployee,
+  type TaskManagementTask,
+} from "./employee-task-groups";
 
 const task = (overrides: Partial<TaskManagementTask> = {}): TaskManagementTask => ({
   id: "task-1",
@@ -63,5 +68,25 @@ describe("groupTasksByEmployee", () => {
     );
 
     expect(groups.map((group) => group.employee.name)).toEqual(["Active", "Archived"]);
+  });
+});
+
+describe("shouldKeepEmptyEmployeeCard", () => {
+  const deepak: TaskManagementEmployee = {
+    id: "employee-deepak",
+    name: "Deepak Sharma",
+    active: true,
+    designation: "Employee",
+    department: "Operations",
+  };
+
+  it("keeps a matching active employee visible so a task can be added", () => {
+    expect(shouldKeepEmptyEmployeeCard(deepak, "deepak", false)).toBe(true);
+    expect(shouldKeepEmptyEmployeeCard(deepak, "sharma", false)).toBe(true);
+  });
+
+  it("does not keep unmatched or archived empty employee cards in a filtered view", () => {
+    expect(shouldKeepEmptyEmployeeCard(deepak, "not found", false)).toBe(false);
+    expect(shouldKeepEmptyEmployeeCard({ ...deepak, active: false }, "deepak", false)).toBe(false);
   });
 });

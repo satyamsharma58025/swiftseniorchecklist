@@ -25,6 +25,22 @@ export type EmployeeTaskGroup = {
   tasks: TaskManagementTask[];
 };
 
+export function employeeMatchesQuery(employee: TaskManagementEmployee, query: string): boolean {
+  return Boolean(query) && [
+    employee.name,
+    employee.designation,
+    employee.department,
+  ].some((value) => value.toLocaleLowerCase().includes(query));
+}
+
+export function shouldKeepEmptyEmployeeCard(
+  employee: TaskManagementEmployee,
+  query: string,
+  isDefaultActiveView: boolean,
+): boolean {
+  return employee.active && (isDefaultActiveView || employeeMatchesQuery(employee, query));
+}
+
 export function groupTasksByEmployee(
   employees: TaskManagementEmployee[],
   tasks: TaskManagementTask[],

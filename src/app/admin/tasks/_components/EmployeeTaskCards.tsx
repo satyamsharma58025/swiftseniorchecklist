@@ -11,7 +11,9 @@ import { TaskEditForm } from "@/app/manager/tasks/_components/TaskEditForm";
 import type { TaskRow } from "@/app/manager/tasks/_components/task-row";
 import { deriveInactiveTaskReason } from "@/lib/domain/inactive-task-reason";
 import {
+  employeeMatchesQuery,
   groupTasksByEmployee,
+  shouldKeepEmptyEmployeeCard,
   type TaskManagementEmployee,
   type TaskManagementTask,
 } from "./employee-task-groups";
@@ -65,11 +67,7 @@ export function EmployeeTaskCards({
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const isDefaultActiveView = !normalizedQuery && statusFilter === "ACTIVE" && cadenceFilter === "ALL";
   const visibleGroups = groups.flatMap((group) => {
-    const employeeMatches = normalizedQuery.length > 0 && [
-      group.employee.name,
-      group.employee.designation,
-      group.employee.department,
-    ].some((value) => value.toLocaleLowerCase().includes(normalizedQuery));
+    const employeeMatches = employeeMatchesQuery(group.employee, normalizedQuery);
 
     const visibleTasks = group.tasks.filter((task) => {
       const matchesStatus = statusFilter === "ALL"
@@ -80,7 +78,7 @@ export function EmployeeTaskCards({
 
     const activeTaskCount = group.tasks.filter((task) => task.active).length;
     const inactiveTaskCount = group.tasks.length - activeTaskCount;
-    const keepEmployeeCard = isDefaultActiveView && group.employee.active;
+    const keepEmployeeCard = shouldKeepEmptyEmployeeCard(group.employee, normalizedQuery, isDefaultActiveView);
     return visibleTasks.length || keepEmployeeCard
       ? [{
           ...group,
@@ -158,7 +156,7 @@ export function EmployeeTaskCards({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search task ID, description, or employee"
+              placeholder="Search by employee name, task ID, or description"
               className={`${fieldClass} mt-2 w-full`}
             />
           </label>
@@ -382,8 +380,8 @@ export function EmployeeTaskCards({
           <span className="neo-border mx-auto flex h-12 w-12 items-center justify-center bg-paper text-brand-navy">
             <Search aria-hidden="true" size={20} />
           </span>
-          <h2 className="mt-4 text-lg font-extrabold">No tasks match these filters</h2>
-          <p className="mt-1 text-sm text-ink/60">Try another employee, description, status, or cadence.</p>
+          <h2 className="mt-4 text-lg font-extrabold">No employees or tasks match these filters</h2>
+          <p className="mt-1 text-sm text-ink/60">Try another name, task description, status, or cadence, or clear the filters.</p>
         </div>
       )}
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth/next";
 import { z } from "zod";
 
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
 
   try {
     const employee = await createEmployee(prisma, session.user.id, parsed.data);
+    revalidatePath("/admin/tasks");
     return NextResponse.json(employee, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message === "EMPLOYEE_NAME_EXISTS") {

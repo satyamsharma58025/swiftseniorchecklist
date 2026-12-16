@@ -4,11 +4,13 @@ const db = vi.hoisted(() => ({
   employee: {},
 }));
 const auth = vi.hoisted(() => ({ getServerSession: vi.fn() }));
+const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
 const service = vi.hoisted(() => ({ updateEmployee: vi.fn() }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/auth", () => ({ authOptions: {} }));
 vi.mock("next-auth/next", () => ({ getServerSession: auth.getServerSession }));
+vi.mock("next/cache", () => cache);
 vi.mock("@/lib/services/employee-service", () => service);
 
 import { PATCH } from "./route";
@@ -55,6 +57,7 @@ describe("PATCH /api/admin/employees/[id]", () => {
       { active: false },
       undefined,
     );
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/admin/tasks");
   });
 
   it("rejects malformed active values", async () => {

@@ -206,7 +206,7 @@ export function EmployeeTaskCards({
             const isOpen = openGroups.has(group.employee.id) || Boolean(normalizedQuery);
             const highCount = group.tasks.filter((task) => task.priority === "HIGH").length;
             return (
-              <article key={group.employee.id} className="group min-w-0 border-[3px] border-ink bg-white neo-shadow-sm transition-transform hover:-translate-y-0.5">
+              <article key={group.employee.id} className="group min-w-0 border-[3px] border-ink bg-white neo-shadow-sm">
                 <header className="relative border-b-[3px] border-ink bg-sun-yellow p-4 pt-5 text-ink">
                   <span className="absolute inset-x-0 top-0 h-1.5 bg-brand-saffron" />
                   <div className="flex min-w-0 items-center gap-3">

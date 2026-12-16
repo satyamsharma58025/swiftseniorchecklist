@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth/next";
 import { z } from "zod";
 
@@ -88,6 +89,7 @@ export async function PATCH(
     if (!result) {
       return NextResponse.json({ error: "EMPLOYEE_NOT_FOUND" }, { status: 404 });
     }
+    revalidatePath("/admin/tasks");
     return NextResponse.json({ ok: true, employee: result.employee, propagated: result.propagated });
   } catch (error) {
     if (error instanceof Error && error.message === "Invalid Indian mobile number") {
@@ -151,5 +153,6 @@ export async function DELETE(
     await tx.employee.delete({ where: { id } });
   });
 
+  revalidatePath("/admin/tasks");
   return NextResponse.json({ ok: true });
 }

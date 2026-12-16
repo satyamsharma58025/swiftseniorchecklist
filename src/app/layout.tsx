@@ -27,6 +27,10 @@ export const metadata: Metadata = {
     template: "%s · Swift Senior Checklist",
   },
   description: "Daily checklist and escalation management dashboard",
+  icons: {
+    icon: "/swift-logo.png",
+    apple: "/swift-logo.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

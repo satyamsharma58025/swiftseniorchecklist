@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ChartColumnIncreasing, ClipboardList, Siren, Zap } from "lucide-react";
 
@@ -49,7 +50,19 @@ export default async function HomePage() {
           <div className="absolute -left-3 bottom-4 h-16 w-16 -rotate-12 border-[3px] border-ink bg-cyber-cyan" />
 
           <div className="relative z-10 max-w-3xl">
-            <span className="sticker sticker-r bg-electric-lime text-ink">Live ops</span>
+            <div className="flex items-center gap-4">
+              <div className="neo-border flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white neo-shadow-sm">
+                <Image
+                  src="/swift-logo.png"
+                  alt="Swift Strips India logo"
+                  width={80}
+                  height={80}
+                  priority
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <span className="sticker sticker-r bg-electric-lime text-ink">Live ops</span>
+            </div>
             <h1 className="brand-display mt-5 text-5xl leading-[0.82] md:text-7xl">
               Keep the floor <span className="text-hot-pink">moving</span>.
             </h1>

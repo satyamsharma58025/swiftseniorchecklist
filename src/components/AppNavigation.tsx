@@ -16,7 +16,6 @@ import {
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import logo from "@/lib/logo.png";
 import { NAV_ITEMS, type NavRole } from "@/lib/nav-config";
 
 const iconByHref = {
@@ -154,7 +153,7 @@ export function AppNavigation({
         <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-2 sm:px-3 md:px-6">
           <Link href="/dashboard" className="flex min-w-0 items-center gap-2" aria-label="Swift Senior Checklist dashboard">
             <span className="neo-border flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden bg-electric-lime neo-shadow-sm md:h-10 md:w-10">
-              <Image src={logo} alt="" width={40} height={40} priority className="h-full w-full object-cover" />
+              <Image src="/swift-logo.png" alt="" width={40} height={40} priority className="h-full w-full object-cover" />
             </span>
             <span className="hidden min-w-0 sm:block lg:min-w-[8.5rem]">
               <span className="brand-display block truncate text-sm leading-none md:text-base">Senior Checklist</span>

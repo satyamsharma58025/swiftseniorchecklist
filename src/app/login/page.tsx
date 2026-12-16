@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { signIn } from "next-auth/react";
 import { FormEvent, Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -53,8 +54,18 @@ function LoginForm() {
     <div className="mx-auto flex min-h-[70vh] max-w-md items-center justify-center px-4 py-12">
       <div className="w-full border-[3px] border-ink bg-white p-7 neo-shadow-lg">
         <div className="mb-8 text-center">
-          <span className="sticker bg-hot-pink text-ink">Swift Strips India</span>
-          <h1 className="brand-display mt-4 text-4xl text-ink">Senior Checklist</h1>
+          <div className="mx-auto flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-[3px] border-ink bg-white neo-shadow-sm">
+            <Image
+              src="/swift-logo.png"
+              alt="Swift Strips India logo"
+              width={96}
+              height={96}
+              priority
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <h1 className="brand-display mt-5 text-4xl text-ink">Senior Checklist</h1>
+          <p className="mt-2 text-xs font-black uppercase tracking-[0.18em] text-ink/70">Swift Strips India</p>
         </div>
 
         <form onSubmit={onSubmit} className="space-y-5">

@@ -12,6 +12,7 @@ function createTransaction(options: {
   let collisionCall = 0;
   let sequenceCall = 0;
   const tx = {
+    $executeRaw: vi.fn(async () => 1),
     $queryRaw: vi.fn(async (strings: TemplateStringsArray) => {
       if (!strings.join("").includes('"TaskMaster"')) return [];
       const result = collisionRows[collisionCall] ?? [];
@@ -39,7 +40,8 @@ describe("task code generation", () => {
       update: { nextValue: { increment: 1 } },
       create: { id: 1, nextValue: 1 },
     });
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
   });
 
   it("skips a sequence value whose derived checklist suffix already exists", async () => {

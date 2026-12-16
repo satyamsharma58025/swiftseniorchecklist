@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 
 import { checklistCodeSuffix } from "@/lib/cadence";
 
-export type TaskCodeTransaction = Pick<Prisma.TransactionClient, "$queryRaw" | "taskCodeSequence">;
+export type TaskCodeTransaction = Pick<Prisma.TransactionClient, "$executeRaw" | "$queryRaw" | "taskCodeSequence">;
 
 const TASK_CODE_SEQUENCE_ID = 1;
 const MAX_TASK_CODE_ATTEMPTS = 1000;
@@ -14,7 +14,8 @@ export async function isChecklistCodeSuffixAvailable(
 ): Promise<boolean> {
   const suffix = checklistCodeSuffix(taskCode);
 
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('task-code-suffix'))`;
+  const lockKey = "task-code-suffix";
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
   const collisions = await tx.$queryRaw<Array<{ taskCode: string }>>`
     SELECT "taskCode"
     FROM "TaskMaster"

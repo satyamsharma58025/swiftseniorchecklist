@@ -175,6 +175,7 @@ export function EmployeeTabs({
 
       <Drawer
         open={isTaskPanelOpen}
+        size="wide"
         title={isAll ? "All Employees" : selectedEmployee?.name ?? "Employee"}
         onClose={() => setIsTaskPanelOpen(false)}
       >

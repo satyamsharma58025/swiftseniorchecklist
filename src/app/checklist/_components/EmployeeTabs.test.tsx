@@ -37,6 +37,8 @@ describe("employee checklist cards", () => {
 
     expect(markup).toContain('type="button"');
     expect(markup).not.toContain('href="/checklist/2026-11-23');
+    expect(markup).toContain('<aside id="employee-checklist" aria-labelledby="employee-checklist-title"');
+    expect(markup).toContain('id="employee-checklist-title"');
   });
 
   it("selects only the chosen employee's tasks, or all tasks for the all-employees card", () => {

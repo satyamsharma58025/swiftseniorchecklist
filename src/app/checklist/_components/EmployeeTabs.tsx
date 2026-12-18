@@ -179,7 +179,7 @@ export function EmployeeTabs({
         title={isAll ? "All Employees" : selectedEmployee?.name ?? "Employee"}
         onClose={() => setIsTaskPanelOpen(false)}
       >
-        <div id="employee-checklist" className="neo-border bg-white p-4 md:p-6">
+        <div id="employee-checklist" className="checklist-drawer-content neo-border bg-white p-4 md:p-6">
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.28em] text-ink/70">

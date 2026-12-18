@@ -16,7 +16,7 @@ describe("Drawer", () => {
       </Drawer>,
     );
 
-    expect(wideMarkup).toContain("sm:w-[85vw] sm:max-w-3xl xl:w-1/2 2xl:w-2/5");
+    expect(wideMarkup).toContain("sm:w-[85vw] sm:max-w-3xl lg:w-1/2 2xl:w-[48vw] 2xl:max-w-none");
     expect(defaultMarkup).toContain("w-full max-w-xl");
     expect(defaultMarkup).not.toContain("2xl:w-2/5");
   });

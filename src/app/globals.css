@@ -267,6 +267,101 @@ textarea::placeholder {
   }
 }
 
+.checklist-drawer-content {
+  container-type: inline-size;
+}
+
+@container (max-width: 850px) {
+  .checklist-drawer-content .checklist-panel-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .checklist-drawer-content .checklist-panel-selectors {
+    width: 100%;
+  }
+}
+
+@container (max-width: 720px) {
+  .checklist-drawer-content .checklist-summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .checklist-drawer-content table[data-responsive-table] {
+    display: block;
+    width: 100%;
+  }
+
+  .checklist-drawer-content table[data-responsive-table] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .checklist-drawer-content table[data-responsive-table] tbody {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .checklist-drawer-content table[data-responsive-table] tbody tr {
+    display: block;
+    border: 3px solid var(--ink);
+    background: white;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .checklist-drawer-content table[data-responsive-table] tbody td {
+    display: grid;
+    grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.5rem;
+    border: 0 !important;
+    border-bottom: 1px solid var(--ink) !important;
+    padding: 0.75rem;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .checklist-drawer-content .checklist-task-table tbody td {
+    grid-template-columns: minmax(5rem, 30%) minmax(0, 1fr);
+  }
+
+  .checklist-drawer-content .checklist-task-table tbody td > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .checklist-drawer-content table[data-responsive-table] tbody td::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .checklist-drawer-content table[data-responsive-table] tbody td:last-child {
+    border-bottom: 0 !important;
+  }
+
+  .checklist-drawer-content table[data-responsive-table] tbody td[colspan] {
+    display: block;
+    border: 0 !important;
+  }
+
+  .checklist-drawer-content table[data-responsive-table] tbody td[colspan]::before {
+    content: none;
+  }
+}
+
+@container (max-width: 480px) {
+  .checklist-drawer-content .checklist-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .marquee {
   position: relative;
   overflow: hidden;

@@ -699,7 +699,7 @@ export function ChecklistPanel({
           ) : null}
         </div>
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="checklist-summary-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {[
           { value: summary.done, tone: "bg-brand-green", status: "DONE" as const },
           { value: summary.pending, tone: "bg-sun-yellow", status: "PENDING" as const },
@@ -738,7 +738,7 @@ export function ChecklistPanel({
       </div>
 
       <div className="neo-border space-y-3 bg-white p-3 neo-shadow-sm sm:p-4">
-        <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
+        <div className="checklist-panel-filters grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
           <label className="block">
             <span className="mb-1 block text-[10px] font-black uppercase tracking-[0.16em] text-ink/70">Find a task</span>
             <span className="relative block">
@@ -747,7 +747,7 @@ export function ChecklistPanel({
                 type="search"
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Search description, code, employee, or remarks..."
+                placeholder="Search tasks..."
                 aria-label="Search tasks"
                 className="neo-border min-h-11 w-full bg-paper/60 py-2 pl-10 pr-3 text-sm font-medium text-ink placeholder:text-ink/50 focus:bg-white focus:outline-none"
               />
@@ -763,7 +763,7 @@ export function ChecklistPanel({
               ) : null}
             </span>
           </label>
-          <div className="grid gap-2 sm:grid-cols-2 xl:w-[27rem]">
+          <div className="checklist-panel-selectors grid gap-2 sm:grid-cols-2 xl:w-[27rem]">
             <label>
               <span className="mb-1 block text-[10px] font-black uppercase tracking-[0.16em] text-ink/70">Priority</span>
               <select

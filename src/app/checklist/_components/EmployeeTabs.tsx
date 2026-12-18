@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { ChecklistPanel, type ChecklistTaskRow } from "@/app/checklist/_components/ChecklistPanel";
+import { Drawer } from "@/components/ui/Drawer";
 
 export type EmployeeSummary = {
   id: string;
@@ -39,15 +40,27 @@ export function EmployeeTabs({
   items: ChecklistTaskRow[];
 }) {
   const [activeId, setActiveId] = useState(selectedEmployeeId ?? employees[0]?.id);
+  const [isTaskPanelOpen, setIsTaskPanelOpen] = useState(false);
 
   useEffect(() => {
-    const handlePopState = () => {
+    const syncSelectionFromUrl = () => {
       const requestedId = new URLSearchParams(window.location.search).get("employeeId");
       setActiveId(requestedId ?? employees[0]?.id);
+      setIsTaskPanelOpen(Boolean(requestedId));
     };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    syncSelectionFromUrl();
+    window.addEventListener("popstate", syncSelectionFromUrl);
+    return () => window.removeEventListener("popstate", syncSelectionFromUrl);
   }, [employees]);
+
+  useEffect(() => {
+    if (!isTaskPanelOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsTaskPanelOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isTaskPanelOpen]);
 
   const selectedEmployee = employees.find((employee) => employee.id === activeId) ?? employees[0];
   const isAll = activeId === "all";
@@ -55,6 +68,7 @@ export function EmployeeTabs({
 
   function selectEmployee(employeeId: string) {
     setActiveId(employeeId);
+    setIsTaskPanelOpen(true);
     const url = new URL(window.location.href);
     url.searchParams.set("employeeId", employeeId);
     url.hash = "";
@@ -62,12 +76,14 @@ export function EmployeeTabs({
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <button
           type="button"
           onClick={() => selectEmployee("all")}
           aria-current={activeId === "all" ? "page" : undefined}
+          aria-controls="employee-checklist"
+          aria-expanded={isTaskPanelOpen && activeId === "all"}
           className={[
             "neo-press flex min-w-0 flex-col justify-between gap-4 border-[3px] border-ink p-3 text-left",
             activeId === "all" ? "bg-ink text-paper neo-shadow-sm" : "bg-cyber-cyan text-ink",
@@ -118,6 +134,8 @@ export function EmployeeTabs({
               key={employee.id}
               onClick={() => selectEmployee(employee.id)}
               aria-current={isActive ? "page" : undefined}
+              aria-controls="employee-checklist"
+              aria-expanded={isTaskPanelOpen && isActive}
               className={[
                 "neo-press flex min-w-0 flex-col justify-between gap-4 border-[3px] border-ink p-3 text-left",
                 isActive ? "bg-ink text-paper neo-shadow-sm" : "bg-white text-ink hover:bg-paper",
@@ -155,34 +173,33 @@ export function EmployeeTabs({
         })}
       </div>
 
-      <aside
-        id="employee-checklist"
-        aria-labelledby="employee-checklist-title"
-        className="neo-border bg-white p-4 neo-shadow-sm md:p-6 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto"
+      <Drawer
+        open={isTaskPanelOpen}
+        title={isAll ? "All Employees" : selectedEmployee?.name ?? "Employee"}
+        onClose={() => setIsTaskPanelOpen(false)}
       >
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.28em] text-ink/70">
-              {isAll ? "All Floor Tasks" : "Employee"}
-            </p>
-            <h2 id="employee-checklist-title" className="brand-display mt-2 text-3xl text-ink">
-              {isAll ? "All Employees" : selectedEmployee?.name}
-            </h2>
-            <p className="mt-1 text-sm text-ink/75">
-              {isAll ? `${employees.length} employees with assigned tasks` : selectedEmployee?.designation}
-            </p>
+        <div id="employee-checklist" className="neo-border bg-white p-4 md:p-6">
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-ink/70">
+                {isAll ? "All Floor Tasks" : "Employee"}
+              </p>
+              <p className="mt-1 text-sm text-ink/75">
+                {isAll ? `${employees.length} employees with assigned tasks` : selectedEmployee?.designation}
+              </p>
+            </div>
+            <span className="sticker bg-electric-lime text-ink">{displayedRows.length} tasks</span>
           </div>
-          <span className="sticker bg-electric-lime text-ink">{displayedRows.length} tasks</span>
-        </div>
 
-        <ChecklistPanel
-          key={displayedRows.map((row) => `${row.id}:${row.updatedAt ?? ""}`).join("|")}
-          employeeName={isAll ? "All Employees" : selectedEmployee?.name ?? "Employee"}
-          checklistDate={date}
-          emptyHref={`/queue/${date}`}
-          items={displayedRows}
-        />
-      </aside>
-    </div>
+          <ChecklistPanel
+            key={displayedRows.map((row) => `${row.id}:${row.updatedAt ?? ""}`).join("|")}
+            employeeName={isAll ? "All Employees" : selectedEmployee?.name ?? "Employee"}
+            checklistDate={date}
+            emptyHref={`/queue/${date}`}
+            items={displayedRows}
+          />
+        </div>
+      </Drawer>
+    </>
   );
 }

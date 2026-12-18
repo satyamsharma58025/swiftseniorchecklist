@@ -25,7 +25,7 @@ const employees: EmployeeSummary[] = [{
 }];
 
 describe("employee checklist cards", () => {
-  it("renders employee selection as buttons instead of route links", () => {
+  it("renders employee buttons with the task drawer closed until a selection is made", () => {
     const markup = renderToStaticMarkup(
       <EmployeeTabs
         date="2026-11-23"
@@ -37,8 +37,9 @@ describe("employee checklist cards", () => {
 
     expect(markup).toContain('type="button"');
     expect(markup).not.toContain('href="/checklist/2026-11-23');
-    expect(markup).toContain('<aside id="employee-checklist" aria-labelledby="employee-checklist-title"');
-    expect(markup).toContain('id="employee-checklist-title"');
+    expect(markup).toContain('aria-controls="employee-checklist"');
+    expect(markup).toContain('aria-expanded="false"');
+    expect(markup).not.toContain('role="dialog"');
   });
 
   it("selects only the chosen employee's tasks, or all tasks for the all-employees card", () => {

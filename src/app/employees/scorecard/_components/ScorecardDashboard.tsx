@@ -102,7 +102,7 @@ export function ScorecardDashboard({
   const [search, setSearch] = useState("");
   const [roster, setRoster] = useState<"ACTIVE" | "ARCHIVED" | "ALL">("ACTIVE");
   const [performance, setPerformance] = useState("ALL");
-  const [sort, setSort] = useState("NAME");
+  const [sort, setSort] = useState("COMPLETION_HIGH");
   const fromDate = useMemo(() => {
     return dateKey(addDays(dbDate(today), -(period - 1)));
   }, [today, period]);
@@ -146,7 +146,7 @@ export function ScorecardDashboard({
     setSearch("");
     setRoster("ACTIVE");
     setPerformance("ALL");
-    setSort("NAME");
+    setSort("COMPLETION_HIGH");
   };
 
   return (
@@ -255,7 +255,7 @@ export function ScorecardDashboard({
                     </div>
                   </div>
 
-                  <div aria-hidden="true" className="absolute left-1/2 top-[21.5%] z-10 flex aspect-[0.86] w-[34%] -translate-x-1/2 items-center justify-center overflow-hidden rounded-[1.1rem] border-[5px] border-white bg-[#f4f2eb] shadow-[0_8px_20px_rgba(10,10,10,0.2)] lg:w-[38%] xl:w-[34%]">
+                  <div aria-hidden="true" className="absolute left-1/2 top-[20%] z-10 flex aspect-[0.86] w-[30%] -translate-x-1/2 items-center justify-center overflow-hidden rounded-[1.1rem] border-[5px] border-white bg-[#f4f2eb] shadow-[0_8px_20px_rgba(10,10,10,0.2)] lg:w-[32%] xl:w-[30%]">
                     <svg viewBox="0 0 120 150" className="h-full w-full p-3">
                       <circle cx="60" cy="43" r="25" fill="#16305c" />
                       <path d="M17 139c2-32 18-51 43-51s41 19 43 51v5H17z" fill="#16305c" />

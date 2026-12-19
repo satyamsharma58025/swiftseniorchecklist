@@ -255,7 +255,7 @@ export function ScorecardDashboard({
                     </div>
                   </div>
 
-                  <div aria-hidden="true" className="absolute left-1/2 top-[23%] z-10 flex aspect-[0.82] w-[44%] -translate-x-1/2 items-center justify-center overflow-hidden rounded-[1.2rem] border-[5px] border-white bg-[#f4f2eb] shadow-[0_8px_20px_rgba(10,10,10,0.2)] lg:w-[48%] xl:w-[44%]">
+                  <div aria-hidden="true" className="absolute left-1/2 top-[21.5%] z-10 flex aspect-[0.86] w-[34%] -translate-x-1/2 items-center justify-center overflow-hidden rounded-[1.1rem] border-[5px] border-white bg-[#f4f2eb] shadow-[0_8px_20px_rgba(10,10,10,0.2)] lg:w-[38%] xl:w-[34%]">
                     <svg viewBox="0 0 120 150" className="h-full w-full p-3">
                       <circle cx="60" cy="43" r="25" fill="#16305c" />
                       <path d="M17 139c2-32 18-51 43-51s41 19 43 51v5H17z" fill="#16305c" />
@@ -264,26 +264,23 @@ export function ScorecardDashboard({
                     </svg>
                   </div>
 
-                  <div className="absolute inset-x-0 top-[58%] bottom-[8%] z-20 flex flex-col items-center px-3 text-center">
-                    <h3 title={employee.name} className="line-clamp-2 min-h-9 w-full break-words text-base font-black uppercase leading-[1.125rem] text-brand-navy">
+                  <div className="absolute inset-x-0 top-[47%] bottom-[8%] z-20 flex flex-col items-center px-3 text-center">
+                    <h3 title={employee.name} className="line-clamp-2 min-h-9 w-full shrink-0 break-words text-base font-black uppercase leading-[1.125rem] text-brand-navy">
                       {employee.name}
                     </h3>
-                    <p title={employee.designation} className="mt-0.5 max-w-full truncate text-xs font-semibold leading-3.5 text-ink/80">
+                    <p title={employee.designation} className="mt-0.5 max-w-full shrink-0 truncate text-xs font-semibold leading-3.5 text-ink/80">
                       {employee.designation}
                     </p>
-                    <p title={employee.department} className="mt-0.5 max-w-full truncate text-[9px] font-black uppercase leading-3 tracking-[0.16em] text-ink/55">
+                    <p title={employee.department} className="mt-0.5 max-w-full shrink-0 truncate text-[9px] font-black uppercase leading-3 tracking-[0.16em] text-ink/55">
                       {employee.department}
                     </p>
                     <span aria-hidden="true" className="mt-1 block h-[3px] w-12 shrink-0 rounded-full bg-brand-saffron" />
 
-                    <div className="mt-1 grid w-full grid-cols-2 divide-x divide-brand-navy/20 border-y border-brand-navy/10 py-0.5">
-                      <div className="px-1">
-                        <p className="text-[8px] font-black uppercase leading-3 tracking-[0.1em] text-ink/60">Score / 100</p>
-                        <p className="mt-0.5 text-2xl font-black leading-none text-brand-navy">{employee.completion}<span className="text-sm">%</span></p>
-                      </div>
-                      <div className="px-1">
-                        <p className="text-[8px] font-black uppercase leading-3 tracking-[0.1em] text-ink/60">Tasks done</p>
-                        <p className="mt-0.5 text-2xl font-black leading-none text-brand-navy">{employee.done}<span className="text-xs font-bold text-ink/60"> / {employee.total}</span></p>
+                    <div className="mt-1 w-full shrink-0">
+                      <p className="text-[9px] font-black uppercase leading-3 tracking-[0.1em] text-ink/60">Completion score · out of 100</p>
+                      <div className="mt-0.5 flex items-center justify-center gap-2">
+                        <p className="text-[2.5rem] font-black leading-none text-brand-navy">{employee.completion}<span className="text-xl">%</span></p>
+                        <span className={`shrink-0 rounded-full border border-brand-navy/15 px-2 py-0.5 text-[9px] font-black ${bandColor}`}>{bandLabel}</span>
                       </div>
                     </div>
 
@@ -293,14 +290,24 @@ export function ScorecardDashboard({
                       aria-valuemin={0}
                       aria-valuemax={employee.total || 1}
                       aria-valuenow={employee.done}
-                      className="mt-1 h-1 w-full shrink-0 overflow-hidden rounded-full bg-brand-navy/10"
+                      className="mt-1.5 h-1.5 w-full shrink-0 overflow-hidden rounded-full bg-brand-navy/10"
                     >
                       <span className="block h-full rounded-full bg-brand-green transition-[width]" style={{ width: `${employee.completion}%` }} />
                     </div>
 
-                    <div className="mt-1 flex w-full items-center justify-between gap-1 text-[8px] font-bold uppercase text-ink/65">
-                      <span className={`shrink-0 rounded-full border border-brand-navy/15 px-1.5 py-0.5 text-[8px] font-black ${bandColor}`}>{bandLabel}</span>
-                      <span className="truncate">Pending {employee.pending} · Not done {employee.notDone}</span>
+                    <div className="mt-auto grid w-full shrink-0 grid-cols-3 divide-x divide-brand-navy/20 border-y border-brand-navy/10 py-0.5 text-center">
+                      <div className="px-0.5">
+                        <p className="text-[8px] font-black uppercase leading-3 tracking-[0.08em] text-ink/60">Done / total</p>
+                        <p className="text-sm font-black leading-4 text-brand-navy">{employee.done}<span className="text-[10px] font-bold text-ink/60"> / {employee.total}</span></p>
+                      </div>
+                      <div className="px-0.5">
+                        <p className="text-[8px] font-black uppercase leading-3 tracking-[0.08em] text-ink/60">Pending</p>
+                        <p className="text-sm font-black leading-4 text-brand-navy">{employee.pending}</p>
+                      </div>
+                      <div className="px-0.5">
+                        <p className="text-[8px] font-black uppercase leading-3 tracking-[0.08em] text-ink/60">Not done</p>
+                        <p className="text-sm font-black leading-4 text-red-800">{employee.notDone}</p>
+                      </div>
                     </div>
                   </div>
 

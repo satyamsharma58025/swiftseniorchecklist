@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import { Search, Users, CheckCircle2, ClipboardList, Clock3, RotateCcw } from "lucide-react";
 
@@ -57,10 +58,6 @@ function completionBand(scorecard: Scorecard): "NO_TASKS" | "NEEDS_ATTENTION" | 
   if (scorecard.completion < 50) return "NEEDS_ATTENTION";
   if (scorecard.completion < 80) return "ON_TRACK";
   return "STRONG";
-}
-
-function employeeInitials(name: string): string {
-  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0)).join("").toUpperCase() || "?";
 }
 
 function MetricCard({
@@ -241,44 +238,53 @@ export function ScorecardDashboard({
               const bandLabel = band === "NO_TASKS" ? "No tasks" : band === "NEEDS_ATTENTION" ? "Needs attention" : band === "ON_TRACK" ? "On track" : "Strong";
               const bandColor = band === "NO_TASKS" ? "bg-paper" : band === "NEEDS_ATTENTION" ? "bg-hot-pink" : band === "ON_TRACK" ? "bg-sun-yellow" : "bg-brand-green";
               return (
-                <article key={employee.id} className="flex h-[448px] flex-col overflow-hidden rounded-[1.35rem] border border-brand-navy/20 bg-white shadow-[0_8px_24px_rgba(22,48,92,0.12)]">
-                  <div className="relative flex h-24 shrink-0 items-start justify-between overflow-hidden bg-brand-navy px-4 py-3 text-white">
-                    <span aria-hidden="true" className="absolute -right-8 -top-20 h-44 w-44 rounded-full border-[18px] border-white/10" />
-                    <span aria-hidden="true" className="absolute -bottom-16 right-16 h-32 w-32 rounded-full border-[14px] border-white/5" />
-                    <div className="relative">
-                      <p className="text-xs font-black uppercase tracking-[0.12em]">Swift Strips India</p>
-                      <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/70">Employee scorecard</p>
-                    </div>
-                    <span className="relative rounded-full border border-white/40 bg-white/10 px-2 py-1 text-[9px] font-bold uppercase">
-                      {employee.active ? "Active" : "Archived"}
-                    </span>
-                  </div>
-
-                  <div className="-mt-9 flex h-[4.5rem] shrink-0 justify-center">
-                    <span aria-hidden="true" className="flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full border-4 border-white bg-brand-navy text-xl font-black text-white shadow-[0_3px_12px_rgba(10,10,10,0.2)]">
-                      {employeeInitials(employee.name)}
-                    </span>
-                  </div>
-
-                  <div className="flex min-h-0 flex-1 flex-col px-4 pb-0 pt-2">
-                    <div className="min-h-[5rem] text-center">
-                      <h3 title={employee.name} className="line-clamp-2 min-h-10 break-words text-base font-black uppercase leading-5 text-brand-navy">
-                        {employee.name}
-                      </h3>
-                      <p title={employee.designation} className="mt-1 truncate text-xs font-semibold text-ink/80">{employee.designation}</p>
-                      <p title={employee.department} className="mt-0.5 truncate text-[9px] font-black uppercase tracking-[0.16em] text-ink/55">{employee.department}</p>
-                    </div>
-
-                    <span aria-hidden="true" className="mx-auto mt-1 block h-1 w-12 shrink-0 rounded-full bg-brand-saffron" />
-
-                    <div className="mt-2 text-center">
-                      <p className="text-[9px] font-black uppercase tracking-[0.16em] text-ink/60">Completion score</p>
-                      <div className="mt-0.5 flex items-baseline justify-center gap-1 text-brand-navy">
-                        <span className="text-4xl font-black leading-none">{employee.completion}</span>
-                        <span className="text-lg font-bold">%</span>
-                        <span className="ml-1 text-[10px] font-bold text-ink/55">/ 100</span>
+                <article key={employee.id} className="relative h-[560px] min-w-0 overflow-hidden rounded-[1.2rem] border border-brand-navy/20 bg-white shadow-[0_8px_24px_rgba(22,48,92,0.14)] sm:h-[480px] md:h-[560px] lg:h-[448px]">
+                  <div className="absolute inset-x-0 top-0 h-[41%] overflow-hidden bg-brand-navy px-4 pt-6 text-white">
+                    <span aria-hidden="true" className="absolute left-1/2 top-3 h-2 w-14 -translate-x-1/2 rounded-full bg-white/90 shadow-inner" />
+                    <span aria-hidden="true" className="absolute -right-12 -top-16 h-52 w-52 rounded-full border-[20px] border-white/10" />
+                    <span aria-hidden="true" className="absolute -bottom-20 -left-12 h-44 w-44 rounded-full border-[16px] border-white/5" />
+                    <div className="relative flex items-center gap-2.5">
+                      <Image src="/swift-logo.png" alt="" width={256} height={256} sizes="48px" className="h-12 w-12 shrink-0 rounded-full border-2 border-white/80 object-cover" />
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-black uppercase leading-tight tracking-wide lg:text-[11px] xl:text-[13px]">Swift Strips India</p>
+                        <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.22em] text-white/75">Private Limited</p>
                       </div>
-                      <span className={`mt-1 inline-flex rounded-full border border-brand-navy/15 px-2.5 py-0.5 text-[10px] font-black ${bandColor}`}>{bandLabel}</span>
+                    </div>
+                    <div className="relative mt-2 border-t border-white/30 pt-2">
+                      <p className="text-[9px] font-medium uppercase tracking-[0.2em] text-white/70">A company of SLTT Group</p>
+                    </div>
+                  </div>
+
+                  <div aria-hidden="true" className="absolute left-1/2 top-[23%] z-10 flex aspect-[0.82] w-[44%] -translate-x-1/2 items-center justify-center overflow-hidden rounded-[1.2rem] border-[5px] border-white bg-[#f4f2eb] shadow-[0_8px_20px_rgba(10,10,10,0.2)] lg:w-[48%] xl:w-[44%]">
+                    <svg viewBox="0 0 120 150" className="h-full w-full p-3">
+                      <circle cx="60" cy="43" r="25" fill="#16305c" />
+                      <path d="M17 139c2-32 18-51 43-51s41 19 43 51v5H17z" fill="#16305c" />
+                      <path d="m47 91 13 17 13-17-5-7H52z" fill="#fff4d6" />
+                      <path d="m47 108 13 18 13-18-13-8z" fill="#ff5c1a" />
+                    </svg>
+                  </div>
+
+                  <div className="absolute inset-x-0 top-[58%] bottom-[8%] z-20 flex flex-col items-center px-3 text-center">
+                    <h3 title={employee.name} className="line-clamp-2 min-h-9 w-full break-words text-base font-black uppercase leading-[1.125rem] text-brand-navy">
+                      {employee.name}
+                    </h3>
+                    <p title={employee.designation} className="mt-0.5 max-w-full truncate text-xs font-semibold leading-3.5 text-ink/80">
+                      {employee.designation}
+                    </p>
+                    <p title={employee.department} className="mt-0.5 max-w-full truncate text-[9px] font-black uppercase leading-3 tracking-[0.16em] text-ink/55">
+                      {employee.department}
+                    </p>
+                    <span aria-hidden="true" className="mt-1 block h-[3px] w-12 shrink-0 rounded-full bg-brand-saffron" />
+
+                    <div className="mt-1 grid w-full grid-cols-2 divide-x divide-brand-navy/20 border-y border-brand-navy/10 py-0.5">
+                      <div className="px-1">
+                        <p className="text-[8px] font-black uppercase leading-3 tracking-[0.1em] text-ink/60">Score / 100</p>
+                        <p className="mt-0.5 text-2xl font-black leading-none text-brand-navy">{employee.completion}<span className="text-sm">%</span></p>
+                      </div>
+                      <div className="px-1">
+                        <p className="text-[8px] font-black uppercase leading-3 tracking-[0.1em] text-ink/60">Tasks done</p>
+                        <p className="mt-0.5 text-2xl font-black leading-none text-brand-navy">{employee.done}<span className="text-xs font-bold text-ink/60"> / {employee.total}</span></p>
+                      </div>
                     </div>
 
                     <div
@@ -287,22 +293,27 @@ export function ScorecardDashboard({
                       aria-valuemin={0}
                       aria-valuemax={employee.total || 1}
                       aria-valuenow={employee.done}
-                      className="mt-2 h-2 shrink-0 overflow-hidden rounded-full bg-brand-navy/10"
+                      className="mt-1 h-1 w-full shrink-0 overflow-hidden rounded-full bg-brand-navy/10"
                     >
                       <span className="block h-full rounded-full bg-brand-green transition-[width]" style={{ width: `${employee.completion}%` }} />
                     </div>
 
-                    <div className="mt-2 grid grid-cols-2 gap-1.5 text-center">
-                      <div className="rounded border border-brand-navy/10 bg-paper/50 py-0.5"><p className="text-base font-black leading-tight text-brand-navy">{employee.total}</p><p className="text-[9px] font-bold uppercase text-ink/60">Total</p></div>
-                      <div className="rounded border border-brand-navy/10 bg-paper/50 py-0.5"><p className="text-base font-black leading-tight text-green-800">{employee.done}</p><p className="text-[9px] font-bold uppercase text-ink/60">Done</p></div>
-                      <div className="rounded border border-brand-navy/10 bg-paper/50 py-0.5"><p className="text-base font-black leading-tight text-ink">{employee.pending}</p><p className="text-[9px] font-bold uppercase text-ink/60">Pending</p></div>
-                      <div className="rounded border border-brand-navy/10 bg-paper/50 py-0.5"><p className="text-base font-black leading-tight text-red-800">{employee.notDone}</p><p className="text-[9px] font-bold uppercase text-ink/60">Not done</p></div>
+                    <div className="mt-1 flex w-full items-center justify-between gap-1 text-[8px] font-bold uppercase text-ink/65">
+                      <span className={`shrink-0 rounded-full border border-brand-navy/15 px-1.5 py-0.5 text-[8px] font-black ${bandColor}`}>{bandLabel}</span>
+                      <span className="truncate">Pending {employee.pending} · Not done {employee.notDone}</span>
                     </div>
+                  </div>
 
-                    <div className="relative -mx-4 mt-auto flex items-center gap-2 bg-brand-navy px-4 py-2 text-[9px] font-black uppercase tracking-[0.15em] text-white/90">
-                      <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-brand-saffron" />
-                      Review period · {period} days
+                  <div className="absolute inset-x-0 bottom-0 flex h-[8%] items-center justify-between bg-brand-navy px-4 text-white">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 border-white/20 ${employee.active ? "bg-brand-green" : "bg-paper"}`} />
+                      <p className="truncate text-[9px] font-black uppercase tracking-[0.2em]">{employee.active ? "Active employee" : "Archived employee"}</p>
                     </div>
+                    <span aria-hidden="true" className="ml-2 flex h-6 shrink-0 items-center gap-1">
+                      <span className="h-5 w-1.5 -skew-x-12 bg-brand-saffron" />
+                      <span className="h-5 w-1.5 -skew-x-12 bg-white" />
+                      <span className="h-5 w-1.5 -skew-x-12 bg-brand-green" />
+                    </span>
                   </div>
                 </article>
               );

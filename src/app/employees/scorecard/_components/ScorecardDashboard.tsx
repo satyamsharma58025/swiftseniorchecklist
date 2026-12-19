@@ -59,6 +59,10 @@ function completionBand(scorecard: Scorecard): "NO_TASKS" | "NEEDS_ATTENTION" | 
   return "STRONG";
 }
 
+function employeeInitials(name: string): string {
+  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0)).join("").toUpperCase() || "?";
+}
+
 function MetricCard({
   label,
   value,
@@ -232,48 +236,60 @@ export function ScorecardDashboard({
           </div>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
-            {scorecards.map((employee, index) => {
+            {scorecards.map((employee) => {
               const band = completionBand(employee);
               const bandLabel = band === "NO_TASKS" ? "No tasks" : band === "NEEDS_ATTENTION" ? "Needs attention" : band === "ON_TRACK" ? "On track" : "Strong";
               const bandColor = band === "NO_TASKS" ? "bg-paper" : band === "NEEDS_ATTENTION" ? "bg-hot-pink" : band === "ON_TRACK" ? "bg-sun-yellow" : "bg-brand-green";
               return (
-                <article key={employee.id} className="border-[3px] border-ink bg-white p-4 shadow-[3px_3px_0_0_var(--ink)] sm:p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center border-[2px] border-ink bg-paper text-sm font-black">{String(index + 1).padStart(2, "0")}</span>
-                      <div className="min-w-0">
-                        <h3 className="break-words text-base font-black">{employee.name}</h3>
-                        <p className="mt-0.5 text-xs font-semibold text-ink/70">{employee.designation} · {employee.department}</p>
-                      </div>
-                    </div>
-                    <span className={`shrink-0 border-[2px] border-ink px-2 py-1 text-[10px] font-black uppercase ${employee.active ? "bg-brand-green" : "bg-paper"}`}>
+                <article key={employee.id} className="overflow-hidden rounded-2xl border-2 border-brand-navy/15 bg-white shadow-[0_8px_24px_rgba(22,48,92,0.12)]">
+                  <div className="relative flex h-24 items-start justify-between overflow-hidden bg-brand-navy px-4 py-3 text-white sm:px-5">
+                    <span aria-hidden="true" className="absolute -right-8 -top-20 h-44 w-44 rounded-full border-[18px] border-white/10" />
+                    <span aria-hidden="true" className="absolute -bottom-16 right-20 h-32 w-32 rounded-full border-[14px] border-white/5" />
+                    <p className="relative text-[10px] font-black uppercase tracking-[0.2em] text-white/75">Employee scorecard</p>
+                    <span className="relative rounded-full border border-white/40 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide">
                       {employee.active ? "Active" : "Archived"}
                     </span>
                   </div>
 
-                  <div className="mt-5 flex items-end justify-between gap-3">
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-[0.16em] text-ink/65">Completion rate</p>
-                      <p className="mt-1 text-4xl font-black leading-none">{employee.completion}<span className="text-2xl">%</span></p>
-                    </div>
-                    <span className={`border-[2px] border-ink px-2.5 py-1 text-xs font-black ${bandColor}`}>{bandLabel}</span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-label={`${employee.name}: ${employee.done} of ${employee.total} tasks complete`}
-                    aria-valuemin={0}
-                    aria-valuemax={employee.total || 1}
-                    aria-valuenow={employee.done}
-                    className="mt-3 h-3 overflow-hidden border-[2px] border-ink bg-paper"
-                  >
-                    <span className="block h-full bg-brand-green transition-[width]" style={{ width: `${employee.completion}%` }} />
+                  <div className="-mt-10 flex justify-center">
+                    <span aria-hidden="true" className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-brand-navy text-xl font-black text-white shadow-[0_3px_12px_rgba(10,10,10,0.2)]">
+                      {employeeInitials(employee.name)}
+                    </span>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-4 divide-x-2 divide-ink border-[2px] border-ink text-center">
-                    <div className="p-2"><p className="text-lg font-black">{employee.total}</p><p className="text-[9px] font-black uppercase text-ink/65">Total</p></div>
-                    <div className="p-2"><p className="text-lg font-black text-green-800">{employee.done}</p><p className="text-[9px] font-black uppercase text-ink/65">Done</p></div>
-                    <div className="p-2"><p className="text-lg font-black">{employee.pending}</p><p className="text-[9px] font-black uppercase text-ink/65">Pending</p></div>
-                    <div className="p-2"><p className="text-lg font-black text-red-800">{employee.notDone}</p><p className="text-[9px] font-black uppercase text-ink/65">Not done</p></div>
+                  <div className="px-4 pb-5 pt-3 sm:px-5">
+                    <div className="text-center">
+                      <h3 className="break-words text-xl font-black uppercase leading-tight tracking-wide text-brand-navy">{employee.name}</h3>
+                      <p className="mt-2 text-sm font-semibold text-ink/80">{employee.designation}</p>
+                      <p className="mt-1 text-[10px] font-black uppercase tracking-[0.2em] text-ink/55">{employee.department}</p>
+                      <span aria-hidden="true" className="mx-auto mt-4 block h-1 w-14 rounded-full bg-brand-saffron" />
+                    </div>
+
+                    <div className="mt-4 flex items-end justify-between gap-3 border-y border-brand-navy/10 py-3">
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-ink/60">Score · out of 100</p>
+                        <p className="mt-1 text-4xl font-black leading-none text-brand-navy">{employee.completion}<span className="text-xl">%</span></p>
+                      </div>
+                      <span className={`rounded-full border border-brand-navy/15 px-3 py-1.5 text-xs font-black ${bandColor}`}>{bandLabel}</span>
+                    </div>
+
+                    <div
+                      role="progressbar"
+                      aria-label={`${employee.name}: ${employee.done} of ${employee.total} tasks complete`}
+                      aria-valuemin={0}
+                      aria-valuemax={employee.total || 1}
+                      aria-valuenow={employee.done}
+                      className="mt-4 h-2.5 overflow-hidden rounded-full bg-brand-navy/10"
+                    >
+                      <span className="block h-full rounded-full bg-brand-green transition-[width]" style={{ width: `${employee.completion}%` }} />
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-4 divide-x divide-brand-navy/15 text-center">
+                      <div className="px-1 py-1"><p className="text-lg font-black text-brand-navy">{employee.total}</p><p className="text-[9px] font-black uppercase text-ink/60">Total</p></div>
+                      <div className="px-1 py-1"><p className="text-lg font-black text-green-800">{employee.done}</p><p className="text-[9px] font-black uppercase text-ink/60">Done</p></div>
+                      <div className="px-1 py-1"><p className="text-lg font-black text-ink">{employee.pending}</p><p className="text-[9px] font-black uppercase text-ink/60">Pending</p></div>
+                      <div className="px-1 py-1"><p className="text-lg font-black text-red-800">{employee.notDone}</p><p className="text-[9px] font-black uppercase text-ink/60">Not done</p></div>
+                    </div>
                   </div>
                 </article>
               );
